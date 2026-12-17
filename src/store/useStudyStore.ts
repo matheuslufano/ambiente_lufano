@@ -42,6 +42,7 @@ interface StudyState {
     update: Pick<DailyQuestionRecord, "questions" | "correct">,
   ) => boolean;
   removeDailyQuestionRecord: (id: string) => void;
+  resetDailyQuestionAndTimeValues: () => void;
   addMockExam: (exam: Omit<MockExam, "id" | "completedAt">) => void;
   updateMockExam: (
     id: string,
@@ -71,7 +72,8 @@ interface StudyState {
   finish: (summary: string, questions: number, correct: number) => void;
   updateSession: (
     id: string,
-    update: Pick<StudySession, "summary" | "questions" | "correct">,
+    update: Pick<StudySession, "summary" | "questions" | "correct"> &
+      Partial<Pick<StudySession, "duration">>,
   ) => void;
   removeSession: (id: string) => void;
   addActivity: (a: Omit<CalendarActivity, "id">) => void;
@@ -156,10 +158,11 @@ export const useStudyStore = create<StudyState>()(
         if (
           !record ||
           !Number.isSafeInteger(update.questions) ||
-          update.questions < 1 ||
+          update.questions < 0 ||
           !Number.isSafeInteger(update.correct) ||
           update.correct < 0 ||
-          update.correct > update.questions
+          update.correct > update.questions ||
+          (update.questions === 0 && update.correct !== 0)
         )
           return false;
         set((state) => ({
@@ -176,6 +179,23 @@ export const useStudyStore = create<StudyState>()(
           ),
         }));
       },
+      resetDailyQuestionAndTimeValues: () =>
+        set((state) => ({
+          dailyQuestionRecords: [],
+          sessions: state.sessions.map((session) => ({
+            ...session,
+            duration: 0,
+            questions: 0,
+            correct: 0,
+            endedAt: session.startedAt,
+            validIntervals: [],
+          })),
+          mockExams: state.mockExams.map((exam) => ({
+            ...exam,
+            total: 0,
+            correct: 0,
+          })),
+        })),
       addMockExam: (exam) => {
         if (
           !exam.title.trim() ||
@@ -197,10 +217,11 @@ export const useStudyStore = create<StudyState>()(
         if (
           !exam.title.trim() ||
           !Number.isSafeInteger(exam.total) ||
-          exam.total < 1 ||
+          exam.total < 0 ||
           !Number.isSafeInteger(exam.correct) ||
           exam.correct < 0 ||
-          exam.correct > exam.total
+          exam.correct > exam.total ||
+          (exam.total === 0 && exam.correct !== 0)
         )
           return false;
         let updated = false;
@@ -353,12 +374,38 @@ export const useStudyStore = create<StudyState>()(
           ],
         }));
       },
-      updateSession: (id, update) =>
+      updateSession: (id, update) => {
+        const current = get().sessions.find((session) => session.id === id);
+        if (
+          !current ||
+          !update.summary.trim() ||
+          !Number.isSafeInteger(update.questions) ||
+          update.questions < 0 ||
+          !Number.isSafeInteger(update.correct) ||
+          update.correct < 0 ||
+          update.correct > update.questions ||
+          (update.duration !== undefined &&
+            (!Number.isSafeInteger(update.duration) ||
+              update.duration < 0 ||
+              update.duration > 86400))
+        ) return;
         set((state) => ({
-          sessions: state.sessions.map((session) =>
-            session.id === id ? { ...session, ...update } : session,
-          ),
-        })),
+          sessions: state.sessions.map((session) => {
+            if (session.id !== id) return session;
+            if (update.duration === undefined) return { ...session, ...update };
+            const endedAt = session.startedAt + update.duration * 1000;
+            return {
+              ...session,
+              ...update,
+              endedAt,
+              validIntervals:
+                update.duration > 0
+                  ? [{ start: session.startedAt, end: endedAt }]
+                  : [],
+            };
+          }),
+        }));
+      },
       removeSession: (id) =>
         set((state) => ({
           sessions: state.sessions.filter((session) => session.id !== id),

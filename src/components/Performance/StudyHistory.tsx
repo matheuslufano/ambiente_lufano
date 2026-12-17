@@ -14,6 +14,7 @@ import { useStudyStore } from "../../store/useStudyStore";
 import { formatDuration } from "../../lib/time";
 import { GlassIconButton } from "../Glass/Glass";
 import styles from "./SidebarContent.module.css";
+import { useShallow } from "zustand/react/shallow";
 
 const defaultExamCoverColor = "#d8e5d3";
 const safeExamCoverColor = (color?: string) =>
@@ -37,7 +38,16 @@ export default function StudyHistory({
     addMockExam,
     updateMockExam,
     removeMockExam,
-  } = useStudyStore();
+  } = useStudyStore(
+    useShallow((state) => ({
+      sessions: state.sessions,
+      subjects: state.subjects,
+      mockExams: state.mockExams,
+      addMockExam: state.addMockExam,
+      updateMockExam: state.updateMockExam,
+      removeMockExam: state.removeMockExam,
+    })),
+  );
   const [adding, setAdding] = useState(false);
   const [expandedSessionNotes, setExpandedSessionNotes] = useState<Set<string>>(
     () => new Set(),

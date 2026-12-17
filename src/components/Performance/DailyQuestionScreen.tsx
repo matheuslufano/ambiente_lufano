@@ -26,6 +26,7 @@ import { dateKey } from "../../lib/time";
 import { useStudyStore } from "../../store/useStudyStore";
 import { GlassButton } from "../Glass/Glass";
 import styles from "./PerformancePanel.module.css";
+import { useShallow } from "zustand/react/shallow";
 
 function recentDays(startDate: string, endDate: string) {
   const cursor = new Date(`${startDate}T12:00:00`);
@@ -72,7 +73,17 @@ export default function DailyQuestionScreen() {
     addDailyQuestionRecord,
     updateDailyQuestionRecord,
     removeDailyQuestionRecord,
-  } = useStudyStore();
+  } = useStudyStore(
+    useShallow((state) => ({
+      subjects: state.subjects,
+      sessions: state.sessions,
+      mockExams: state.mockExams,
+      dailyQuestionRecords: state.dailyQuestionRecords,
+      addDailyQuestionRecord: state.addDailyQuestionRecord,
+      updateDailyQuestionRecord: state.updateDailyQuestionRecord,
+      removeDailyQuestionRecord: state.removeDailyQuestionRecord,
+    })),
+  );
   const today = dateKey(new Date());
   const [rangeStart, setRangeStart] = useState(defaultStartDate);
   const [rangeEnd, setRangeEnd] = useState(today);

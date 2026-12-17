@@ -1,0 +1,178 @@
+.manager {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.heading h4 {
+  margin: 0;
+  color: var(--text);
+  font-size: 13px;
+}
+.heading p,
+.message,
+.empty {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+.heading > button {
+  flex: 0 0 auto;
+  font-size: 10px;
+  padding: 8px 11px;
+}
+.message {
+  margin: 0;
+  color: var(--accent);
+}
+.days {
+  display: grid;
+  gap: 8px;
+  max-height: 340px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+.day {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--control-border);
+  border-radius: 12px;
+  background: var(--control);
+}
+.day summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 42px;
+  padding: 9px 12px;
+  cursor: pointer;
+  list-style: none;
+}
+.day summary::-webkit-details-marker {
+  display: none;
+}
+.day summary strong {
+  flex: 1;
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 600;
+}
+.day summary > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 10px;
+  white-space: nowrap;
+}
+.entries {
+  display: grid;
+  border-top: 1px solid var(--separator);
+}
+.entry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+}
+.entry + .entry {
+  border-top: 1px solid var(--separator);
+}
+.entryInfo {
+  display: grid;
+  gap: 3px;
+  min-width: 110px;
+}
+.entryInfo strong {
+  overflow: hidden;
+  color: var(--text);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.entryInfo span,
+.entryValues > span {
+  color: var(--muted);
+  font-size: 10px;
+}
+.entryValues,
+.entryActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.entryValues > span {
+  white-space: nowrap;
+}
+.entryValues button,
+.entryActions button {
+  width: 30px;
+  height: 30px;
+}
+.editor {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(90px, 1fr)) auto;
+  align-items: end;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+}
+.editor label {
+  display: grid;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 9px;
+}
+.editor input {
+  width: 100%;
+  min-width: 0;
+  min-height: 32px;
+  border: 1px solid var(--control-border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  padding: 6px 8px;
+  font: inherit;
+  font-size: 11px;
+}
+.resetActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+@media (max-width: 700px) {
+  .heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .day summary {
+    flex-wrap: wrap;
+    gap: 6px 10px;
+  }
+  .day summary strong {
+    flex-basis: 100%;
+  }
+  .entry {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .entryValues {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .editor {
+    width: 100%;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .entryActions {
+    grid-column: 1 / -1;
+    justify-content: flex-end;
+  }
+}

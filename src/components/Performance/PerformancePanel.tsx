@@ -11,12 +11,10 @@ import {
   GlassPanel,
 } from "../Glass/Glass";
 import ProfileSummary, { type ProfileMetric } from "./ProfileSummary";
-import StudyPerformance from "./StudyPerformance";
-import StudyHistory from "./StudyHistory";
-import DailyQuestionScreen from "./DailyQuestionScreen";
 import styles from "./PerformancePanel.module.css";
 import contentStyles from "./SidebarContent.module.css";
 import type { LevelGoals, ProfileFrame } from "../../types";
+import { useShallow } from "zustand/react/shallow";
 import {
   defaultLevelGoals,
   getProfileMetrics,
@@ -25,6 +23,9 @@ import {
   profileFrameTiers,
 } from "../../lib/profileFrames";
 const PetGame = lazy(() => import("../pet/PetGame"));
+const StudyPerformance = lazy(() => import("./StudyPerformance"));
+const StudyHistory = lazy(() => import("./StudyHistory"));
+const DailyQuestionScreen = lazy(() => import("./DailyQuestionScreen"));
 const tools = {
   pomodoro: lazy(() => import("../Pomodoro/PomodoroPanel")),
   audio: lazy(() => import("../Tools/AudioPanel")),
@@ -51,8 +52,15 @@ export default function PerformancePanel({
     mockExams,
     dailyQuestionRecords,
     setPreferences,
-  } =
-    useStudyStore();
+  } = useStudyStore(
+    useShallow((state) => ({
+      preferences: state.preferences,
+      sessions: state.sessions,
+      mockExams: state.mockExams,
+      dailyQuestionRecords: state.dailyQuestionRecords,
+      setPreferences: state.setPreferences,
+    })),
+  );
   const profileName = useProfileName();
   const [selectedMetric, setSelectedMetric] =
     useState<ProfileMetric>("questions");

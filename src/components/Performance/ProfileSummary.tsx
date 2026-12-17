@@ -9,6 +9,7 @@ import {
 } from "../../lib/profileFrames";
 
 import styles from "./PerformancePanel.module.css";
+import { useShallow } from "zustand/react/shallow";
 
 export type ProfileMetric = "questions" | "time" | "exams" | "level";
 
@@ -22,7 +23,14 @@ export default function ProfileSummary({
   onMetricChange?: (metric: ProfileMetric) => void;
 }) {
   const { preferences, sessions, mockExams, dailyQuestionRecords } =
-    useStudyStore();
+    useStudyStore(
+      useShallow((state) => ({
+        preferences: state.preferences,
+        sessions: state.sessions,
+        mockExams: state.mockExams,
+        dailyQuestionRecords: state.dailyQuestionRecords,
+      })),
+    );
   const profileName = useProfileName();
   const { url: avatar } = useVisualAsset("avatar");
   const metrics = getProfileMetrics(sessions, mockExams, dailyQuestionRecords);

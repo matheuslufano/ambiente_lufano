@@ -24,6 +24,7 @@ import {
 } from "../../lib/studyChartData";
 import type { ProfileMetric } from "./ProfileSummary";
 import styles from "./PerformancePanel.module.css";
+import { useShallow } from "zustand/react/shallow";
 
 const chartPalette = [
   "#2878b5",
@@ -59,7 +60,14 @@ export default function StudyPerformance({
     subjects,
     mockExams,
     dailyQuestionRecords,
-  } = useStudyStore();
+  } = useStudyStore(
+    useShallow((state) => ({
+      sessions: state.sessions,
+      subjects: state.subjects,
+      mockExams: state.mockExams,
+      dailyQuestionRecords: state.dailyQuestionRecords,
+    })),
+  );
   const sessions = allSessions.filter(
     (session) => !subjectId || session.subjectId === subjectId,
   );
@@ -137,7 +145,7 @@ export default function StudyPerformance({
         month: "2-digit",
       }),
       title: exam.title,
-      value: Math.round((exam.correct / exam.total) * 100),
+      value: exam.total ? Math.round((exam.correct / exam.total) * 100) : 0,
       questions: exam.total,
       correct: exam.correct,
       incorrect: exam.total - exam.correct,

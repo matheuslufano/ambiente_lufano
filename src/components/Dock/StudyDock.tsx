@@ -23,6 +23,7 @@ import {
 import { useStudyStore } from "../../store/useStudyStore";
 import { elapsedSeconds, formatDuration } from "../../lib/time";
 import { db } from "../../lib/db";
+import { useShallow } from "zustand/react/shallow";
 import { currentUserId } from "../../lib/visualAssets";
 import { GlassButton, GlassIconButton, GlassModal } from "../Glass/Glass";
 import styles from "./StudyDock.module.css";
@@ -57,7 +58,15 @@ export default function StudyDock({
   startRequest?: number;
   requestedSubject?: string;
 }) {
-  const { subjects, active, start, togglePause, finish } = useStudyStore();
+  const { subjects, active, start, togglePause, finish } = useStudyStore(
+    useShallow((state) => ({
+      subjects: state.subjects,
+      active: state.active,
+      start: state.start,
+      togglePause: state.togglePause,
+      finish: state.finish,
+    })),
+  );
   const [mode, setMode] = useState<"dock" | "start" | "session">("dock");
   const [subject, setSubject] = useState(subjects[0]?.id || "");
   const [topic, setTopic] = useState(subjects[0]?.topics[0] || "Estudo geral");
@@ -99,7 +108,7 @@ export default function StudyDock({
     }
   }, [startRequest, active, requestedSubject, subjects]);
   useEffect(() => {
-    const i = setInterval(() => setNow(Date.now()), 500);
+    const i = setInterval(() => setNow(Date.now()), 1000);
     return () => {
       clearInterval(i);
       if (finishRecorder.current?.state !== "inactive")

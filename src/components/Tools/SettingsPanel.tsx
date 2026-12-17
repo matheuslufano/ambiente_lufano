@@ -19,6 +19,7 @@ import ImageSettings from "./ImageSettings";
 import type { Preferences } from "../../types";
 import { validShortcuts, defaultShortcuts } from "../../lib/shortcuts";
 import { isInstitutionEmblem } from "../../lib/institutionEmblems";
+import StudyRecordsManager from "./StudyRecordsManager";
 function download(name: string, content: string, type: string) {
   const url = URL.createObjectURL(new Blob([content], { type }));
   const a = document.createElement("a");
@@ -162,6 +163,7 @@ export default function SettingsPanel({
           <h3>
             <HardDrive size={14} /> Seus dados
           </h3>
+          <StudyRecordsManager idPrefix={idPrefix} />
           <GlassButton
             id={`${idPrefix}-export-csv`}
             onClick={() => {
@@ -298,9 +300,10 @@ export default function SettingsPanel({
                           !Number.isSafeInteger(exam.correct) ||
                           typeof exam.total !== "number" ||
                           typeof exam.correct !== "number" ||
-                          exam.total < 1 ||
+                          exam.total < 0 ||
                           exam.correct < 0 ||
                           exam.correct > exam.total ||
+                          (exam.total === 0 && exam.correct !== 0) ||
                           typeof exam.completedAt !== "number",
                       ) ||
                       new Set(

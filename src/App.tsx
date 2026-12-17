@@ -3,6 +3,7 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import { MotionConfig } from "motion/react";
 import { BookOpen, CalendarDays, UserRound } from "lucide-react";
 import { useStudyStore } from "./store/useStudyStore";
+import { useShallow } from "zustand/react/shallow";
 import GoalsPanel from "./components/Goals/GoalsPanel";
 import StudyCalendar from "./components/Calendar/StudyCalendar";
 import PerformancePanel from "./components/Performance/PerformancePanel";
@@ -30,7 +31,12 @@ export default function App() {
 }
 
 function StudyWorkspace() {
-  const { preferences, active } = useStudyStore();
+  const { preferences, active } = useStudyStore(
+    useShallow((state) => ({
+      preferences: state.preferences,
+      active: state.active,
+    })),
+  );
   const page = useAppRoute();
   const { url: wallpaper } = useVisualAsset("wallpaper");
   const [tool, setTool] = useState<Tool>(null);
@@ -66,6 +72,8 @@ function StudyWorkspace() {
     let bottomRevealPending = false;
     let topHideTimer: ReturnType<typeof setTimeout> | undefined;
     let bottomHideTimer: ReturnType<typeof setTimeout> | undefined;
+    let pointerFrame = 0;
+    let latestPointerEvent: PointerEvent | null = null;
     const cancelHide = (side: "top" | "bottom") => {
       const timer = side === "top" ? topHideTimer : bottomHideTimer;
       if (timer) clearTimeout(timer);
@@ -179,6 +187,14 @@ function StudyWorkspace() {
       workspace.style.setProperty("--top-edge-glow", "0");
       workspace.style.setProperty("--bottom-edge-glow", "0");
     };
+    const queueEdgeReveal = (event: PointerEvent) => {
+      latestPointerEvent = event;
+      if (pointerFrame) return;
+      pointerFrame = requestAnimationFrame(() => {
+        pointerFrame = 0;
+        if (latestPointerEvent) updateEdgeReveal(latestPointerEvent);
+      });
+    };
     const header = document.getElementById("workspace-header");
     const dock = document.getElementById("study-dock-area");
     const hideTopSidebar = () => {
@@ -196,7 +212,7 @@ function StudyWorkspace() {
     window.addEventListener("resize", updateActivationMargins, {
       passive: true,
     });
-    window.addEventListener("pointermove", updateEdgeReveal, {
+    window.addEventListener("pointermove", queueEdgeReveal, {
       passive: true,
     });
     workspace.addEventListener("pointerleave", hideEdgeBars);
@@ -205,8 +221,9 @@ function StudyWorkspace() {
     return () => {
       cancelHide("top");
       cancelHide("bottom");
+      if (pointerFrame) cancelAnimationFrame(pointerFrame);
       window.removeEventListener("resize", updateActivationMargins);
-      window.removeEventListener("pointermove", updateEdgeReveal);
+      window.removeEventListener("pointermove", queueEdgeReveal);
       workspace.removeEventListener("pointerleave", hideEdgeBars);
       header?.removeEventListener("pointerleave", hideTopSidebar);
       dock?.removeEventListener("pointerleave", hideBottomSidebar);

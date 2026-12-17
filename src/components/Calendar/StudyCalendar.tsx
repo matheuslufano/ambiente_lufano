@@ -23,6 +23,7 @@ import {
 import styles from "./StudyCalendar.module.css";
 import { db } from "../../lib/db";
 import { currentUserId } from "../../lib/visualAssets";
+import { useShallow } from "zustand/react/shallow";
 import type { AudioNote, StudySession } from "../../types";
 type CalendarView = "week" | "month" | "year";
 type NotebookDestination = "records" | "notes";
@@ -41,7 +42,19 @@ export default function StudyCalendar({
     preferences,
     updateSession,
     removeSession,
-  } = useStudyStore();
+  } = useStudyStore(
+    useShallow((state) => ({
+      subjects: state.subjects,
+      sessions: state.sessions,
+      activities: state.activities,
+      addActivity: state.addActivity,
+      removeActivity: state.removeActivity,
+      moveActivity: state.moveActivity,
+      preferences: state.preferences,
+      updateSession: state.updateSession,
+      removeSession: state.removeSession,
+    })),
+  );
   const [cursor, setCursor] = useState(new Date());
   const [view, setView] = useState<CalendarView>("month");
   const [selected, setSelected] = useState<string | null>(null);
