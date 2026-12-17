@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { useStudyStore } from "../../store/useStudyStore";
 import { db } from "../../lib/db";
+import { currentUserId, visualAssetId } from "../../lib/visualAssets";
 import type { Subject, SubjectGroup } from "../../types";
 import { GlassButton, GlassModal } from "../Glass/Glass";
 import ObjectiveDetails from "./ObjectiveDetails";
@@ -94,14 +95,15 @@ export default function GoalEditor({ onClose }: { onClose: () => void }) {
     }
     setSaving(true);
     try {
+      const emblemId = visualAssetId("emblem", await currentUserId());
       if (draftGoal.emblem && emblemBlob)
         await db.visualAssets.put({
-          id: "emblem",
+          id: emblemId,
           blob: emblemBlob,
           name: draftGoal.emblem.title,
         });
       else if (goal.emblem && !draftGoal.emblem)
-        await db.visualAssets.delete("emblem");
+        await db.visualAssets.delete(emblemId);
       saveObjective(
         {
           ...draftGoal,

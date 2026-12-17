@@ -109,6 +109,7 @@ export interface Flashcard {
 export interface AudioNote {
   sessionStartedAt?: number;
   id: string;
+    ownerId?: string;
   title: string;
   subjectId: string;
   date: string;
@@ -132,7 +133,7 @@ export interface LevelGoals {
 export type ProfileFrame = `level-${number}`;
 export type VisualAssetKind = "avatar" | "wallpaper" | "emblem";
 export interface VisualAsset {
-  id: VisualAssetKind;
+  id: string;
   blob: Blob;
   name: string;
 }

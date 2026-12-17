@@ -1,4 +1,5 @@
 import { db } from "../lib/db";
+import { currentUserId } from "../lib/visualAssets";
 import type { MockExam, StudySession } from "../types";
 import type { PetRecord, PetSceneId, RewardRules } from "../types/pet";
 import {
@@ -54,9 +55,9 @@ export const scenes = [
   { id: "library", name: "Biblioteca", minutes: 120, level: 1 },
   { id: "garden", name: "Jardim", minutes: 0, level: 3 },
 ] as const;
-export function initialPet(now = Date.now()): PetRecord {
+export function initialPet(now = Date.now(), id = "lufi"): PetRecord {
   return {
-    id: "lufi",
+    id,
     name: "Lufi",
     coins: 0,
     xp: 0,
@@ -74,6 +75,10 @@ export function initialPet(now = Date.now()): PetRecord {
     restingSince: null,
     rules: { ...defaultRewardRules },
   };
+}
+export async function petRecordId() {
+  const userId = await currentUserId();
+  return userId ? `account:${userId}:lufi` : "lufi";
 }
 export function timedVitals(pet: PetRecord, now = Date.now()): PetRecord {
   const hours = Math.max(0, now - pet.updatedAt) / 3600000;
@@ -105,16 +110,18 @@ export function sceneUnlocked(pet: PetRecord, id: PetSceneId) {
   );
 }
 async function updatePet(update: (pet: PetRecord) => PetRecord) {
+  const id = await petRecordId();
   return db.transaction("rw", db.petStates, async () => {
-    const pet = timedVitals((await db.petStates.get("lufi")) || initialPet());
+    const pet = timedVitals((await db.petStates.get(id)) || initialPet(Date.now(), id));
     const next = update(pet);
     await db.petStates.put(next);
     return next;
   });
 }
 export async function ensurePet() {
+  const id = await petRecordId();
   await db.transaction("rw", db.petStates, async () => {
-    if (!(await db.petStates.get("lufi"))) await db.petStates.add(initialPet());
+    if (!(await db.petStates.get(id))) await db.petStates.add(initialPet(Date.now(), id));
   });
 }
 /** Read/ledger/update share one IndexedDB transaction, serializing concurrent browser tabs. */
@@ -133,10 +140,11 @@ export async function claimStudyReward(
     session.correct > session.questions
   )
     return;
+  const petId = await petRecordId();
   return db.transaction("rw", db.petStates, db.petRewards, async () => {
-    const id = `study:${session.id}`;
+    const id = `${petId}:study:${session.id}`;
     if (await db.petRewards.get(id)) return;
-    let pet = timedVitals((await db.petStates.get("lufi")) || initialPet());
+    let pet = timedVitals((await db.petStates.get(petId)) || initialPet(Date.now(), petId));
     const before = intervalSeconds(pet.rewardedIntervals);
     const intervals = mergeIntervals([
       ...pet.rewardedIntervals,
@@ -180,10 +188,11 @@ export async function claimStudyReward(
     for (const [day, seconds] of Object.entries(days)) {
       const target = pet.dailyGoals[day] ?? Math.max(0.5, dailyHours) * 3600;
       pet.dailyGoals[day] = target;
-      if (seconds >= target && !(await db.petRewards.get(`daily:${day}`))) {
+      const dailyRewardId = `${petId}:daily:${day}`;
+      if (seconds >= target && !(await db.petRewards.get(dailyRewardId))) {
         pet.coins += pet.rules.dailyGoal;
         await db.petRewards.add({
-          id: `daily:${day}`,
+          id: dailyRewardId,
           kind: "daily",
           date: new Date().toISOString(),
           coins: pet.rules.dailyGoal,
@@ -206,10 +215,11 @@ export async function claimMockReward(exam: MockExam) {
     exam.correct > exam.total
   )
     return;
+  const petId = await petRecordId();
   await db.transaction("rw", db.petStates, db.petRewards, async () => {
-    const id = `mock:${exam.id}`;
+    const id = `${petId}:mock:${exam.id}`;
     if (await db.petRewards.get(id)) return;
-    const pet = timedVitals((await db.petStates.get("lufi")) || initialPet());
+    const pet = timedVitals((await db.petStates.get(petId)) || initialPet(Date.now(), petId));
     await db.petRewards.add({
       id,
       kind: "mock",

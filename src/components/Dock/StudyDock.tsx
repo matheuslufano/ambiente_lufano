@@ -23,6 +23,7 @@ import {
 import { useStudyStore } from "../../store/useStudyStore";
 import { elapsedSeconds, formatDuration } from "../../lib/time";
 import { db } from "../../lib/db";
+import { currentUserId } from "../../lib/visualAssets";
 import { GlassButton, GlassIconButton, GlassModal } from "../Glass/Glass";
 import styles from "./StudyDock.module.css";
 function TomatoDockIcon({ size = 24 }: { size?: number }) {
@@ -543,6 +544,7 @@ export default function StudyDock({
                 if (recording) {
                   await db.audioNotes.put({
                     id: `session-audio-${completedSession.startedAt}`,
+                    ownerId: (await currentUserId()) ?? "guest",
                     title: `Resumo em audio - ${subjects.find((item) => item.id === completedSession.subjectId)?.name || "Estudo"}`,
                     subjectId: completedSession.subjectId,
                     sessionStartedAt: completedSession.startedAt,

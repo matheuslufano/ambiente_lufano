@@ -9,8 +9,8 @@ export const db = new Dexie("lufano-offline") as Dexie & {
 };
 db.version(1).stores({ audioNotes: "id,subjectId,date" });
 db.version(2).stores({ audioNotes: "id,subjectId,date", visualAssets: "id" });
-db.version(3).stores({
-  audioNotes: "id,subjectId,date",
+db.version(4).stores({
+  audioNotes: "id,subjectId,date,ownerId",
   visualAssets: "id",
   petStates: "id",
   petRewards: "id,date,kind",

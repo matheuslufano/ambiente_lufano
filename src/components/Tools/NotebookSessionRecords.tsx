@@ -7,6 +7,7 @@ import { useStudyStore } from "../../store/useStudyStore";
 import type { AudioNote } from "../../types";
 import SessionAudioPlayer from "./SessionAudioPlayer";
 import styles from "./NotebookSessionRecords.module.css";
+import { currentUserId } from "../../lib/visualAssets";
 
 export default function NotebookSessionRecords({
   subjectId,
@@ -25,9 +26,13 @@ export default function NotebookSessionRecords({
   useEffect(() => {
     setAudio([]);
     setError("");
-    const subscription = liveQuery(() =>
-      db.audioNotes.where("subjectId").equals(subjectId).toArray(),
-    ).subscribe({
+    const subscription = liveQuery(async () => {
+      const ownerId = (await currentUserId()) ?? "guest";
+      return db.audioNotes
+        .where("ownerId").equals(ownerId)
+        .and((note) => note.subjectId === subjectId)
+        .toArray();
+    }).subscribe({
       next: setAudio,
       error: () =>
         setError("Não foi possível carregar os áudios deste dispositivo."),

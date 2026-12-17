@@ -6,6 +6,7 @@ import type { AudioNote } from "../../types";
 import { useStudyStore } from "../../store/useStudyStore";
 import { GlassButton, GlassIconButton } from "../Glass/Glass";
 import styles from "./Tools.module.css";
+import { currentUserId } from "../../lib/visualAssets";
 function AudioItem({
   note,
   onDelete,
@@ -70,7 +71,8 @@ export default function AudioPanel() {
   );
   async function refresh() {
     try {
-      const result = await db.audioNotes.toArray();
+      const ownerId = (await currentUserId()) ?? "guest";
+      const result = await db.audioNotes.where("ownerId").equals(ownerId).toArray();
       if (mounted.current) setNotes(result.reverse());
     } catch {
       setError("Não foi possível acessar o armazenamento de áudios.");
@@ -127,6 +129,7 @@ export default function AudioPanel() {
     try {
       await db.audioNotes.add({
         id: crypto.randomUUID(),
+        ownerId: (await currentUserId()) ?? "guest",
         title: `Resumo · ${subjects.find((item) => item.id === pendingSubject)?.name || "Estudo"}`,
         subjectId: pendingSubject,
         date: new Date().toISOString(),

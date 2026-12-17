@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { liveQuery } from "dexie";
 import { db } from "../lib/db";
 import type { PetRecord, PetReward } from "../types/pet";
-import { ensurePet } from "../services/petService";
+import { ensurePet, petRecordId } from "../services/petService";
 export function usePet() {
   const [pet, setPet] = useState<PetRecord | null>(null),
     [rewards, setRewards] = useState<PetReward[]>([]),
@@ -16,14 +16,17 @@ export function usePet() {
           "Não foi possível abrir os dados do pet. Verifique o armazenamento do navegador.",
         ),
     );
-    const subscription = liveQuery(async () => ({
-      pet: await db.petStates.get("lufi"),
-      rewards: await db.petRewards
+    const subscription = liveQuery(async () => {
+      const id = await petRecordId();
+      const rewards = await db.petRewards
         .orderBy("date")
         .reverse()
-        .limit(20)
-        .toArray(),
-    })).subscribe({
+        .toArray();
+      return {
+        pet: await db.petStates.get(id),
+        rewards: rewards.filter((reward) => reward.id.startsWith(`${id}:`)).slice(0, 20),
+      };
+    }).subscribe({
       next: (data) => {
         setPet(data.pet || null);
         setRewards(data.rewards);

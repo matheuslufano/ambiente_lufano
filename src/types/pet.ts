@@ -24,7 +24,7 @@ export interface RewardRules {
   dailyGoal: number;
 }
 export interface PetRecord {
-  id: "lufi";
+  id: string;
   name: string;
   coins: number;
   xp: number;

@@ -2,6 +2,8 @@ import { create } from "zustand";
 import { supabase } from "../lib/supabase";
 import { useStudyStore } from "../store/useStudyStore";
 import { mergeStudySnapshots, type StudySnapshot } from "./studySyncMerge";
+import { initialSubjects } from "../lib/curriculum";
+import { clearAccountAvatar } from "../lib/visualAssets";
 
 interface SyncCache { state: StudySnapshot; base: StudySnapshot; revision: number }
 export const useStudySyncStatus = create<{ message: string; busy: boolean }>(() => ({
@@ -23,6 +25,45 @@ function status(message: string, busy = false) {
 }
 function persistCache() {
   if (owner && cache) localStorage.setItem(cacheKey(owner), JSON.stringify(cache));
+}
+function removeUneditedStarterEdict(state: StudySnapshot): StudySnapshot {
+  const value = state as Record<string, unknown>;
+  const goal = value.goal as Record<string, unknown> | undefined;
+  const subjects = Array.isArray(value.subjects)
+    ? (value.subjects as Array<Record<string, unknown>>)
+    : [];
+  const isStarterCurriculum =
+    goal?.title === "PC - TO" &&
+    subjects.length === initialSubjects.length &&
+    initialSubjects.every((subject) =>
+      subjects.some((saved) => saved.id === subject.id),
+    );
+  const notes = value.notes && typeof value.notes === "object"
+    ? Object.keys(value.notes).length
+    : 0;
+  const hasPersonalStudy =
+    [
+      "sessions",
+      "dailyQuestionRecords",
+      "mockExams",
+      "activities",
+      "flashcards",
+      "studyPlans",
+      "studyCycle",
+      "studyPosts",
+    ]
+      .some((key) => {
+        const items = value[key];
+        return Array.isArray(items) && items.length > 0;
+      }) || notes > 0 || Boolean(value.active);
+  if (!isStarterCurriculum || hasPersonalStudy) return state;
+  return {
+    ...state,
+    goal: defaults.goal,
+    subjects: [],
+    subjectGroups: [],
+    shortcuts: [],
+  };
 }
 function apply(state: StudySnapshot) {
   // Only known data keys may enter the store; remote JSON cannot replace actions.
@@ -46,11 +87,17 @@ export async function syncStudyWorkspace() {
     if (error) throw error;
     if (currentGeneration !== generation) return;
     const remote = data?.state as StudySnapshot | undefined;
-    let desired = cache.state;
+    let desired = removeUneditedStarterEdict(cache.state);
     if (remote) {
       // First access on a new device restores the existing cloud workspace.
+      const cleanRemote = removeUneditedStarterEdict(remote);
+      if (cleanRemote !== remote) {
+        // Older builds copied the browser-wide starter profile into fresh
+        // accounts. Remove that inherited avatar along with the starter edital.
+        try { await clearAccountAvatar(userId); } catch { /* Keep study sync available if storage cleanup is unavailable. */ }
+      }
       desired = cache.revision === 0
-        ? remote : mergeStudySnapshots(cache.base, cache.state, remote);
+        ? cleanRemote : mergeStudySnapshots(cache.base, desired, cleanRemote);
       if (cache.revision === 0) localStorage.setItem(`${cacheKey(userId)}:before-cloud`, JSON.stringify(cache.state));
     }
     apply(desired);
@@ -97,7 +144,6 @@ export function startStudySync() {
     clearTimeout(timer);
     try {
       persistCache();
-      const previousOwner = localStorage.getItem(ownerKey);
       owner = nextOwner;
       cache = null;
       if (!owner) {
@@ -106,8 +152,10 @@ export function startStudySync() {
         return;
       }
       const saved = localStorage.getItem(cacheKey(owner));
-      const initial = !previousOwner ? snapshot() : defaults;
-      cache = saved ? JSON.parse(saved) as SyncCache : { state: initial, base: {}, revision: 0 };
+      // A browser-wide legacy snapshot has no trustworthy owner. Never copy it
+      // into a newly signed-in account; only restore that account's own cache.
+      cache = saved ? JSON.parse(saved) as SyncCache : { state: defaults, base: {}, revision: 0 };
+      cache.state = removeUneditedStarterEdict(cache.state);
       localStorage.setItem(ownerKey, owner);
       persistCache();
       apply(cache.state);

@@ -36,7 +36,16 @@ function getAuthErrorMessage(error: unknown, mode: AccountMode) {
     return "E-mail ou senha incorretos. Confira os dados e tente novamente.";
   }
   if (/email not confirmed/.test(details)) {
-    return "Confirme seu e-mail pelo link enviado antes de entrar.";
+    return "A confirmação obrigatória ainda está ativa no projeto Supabase usado por esta tela. Verifique se ele recebeu a configuração atualizada.";
+  }
+  if (/over_email_send_rate_limit|email rate limit exceeded/.test(details)) {
+    return "A Supabase bloqueou o envio por limite de e-mail. Aguarde o intervalo configurado antes de tentar novamente. Se o projeto usa o provedor padrão, o limite atual é 2 e-mails por hora; para cadastros em produção, configure SMTP próprio.";
+  }
+  if (/over_request_rate_limit/.test(details)) {
+    return "Muitas tentativas deste dispositivo. Aguarde alguns minutos antes de tentar novamente.";
+  }
+  if (/email_address_not_authorized/.test(details)) {
+    return "O envio padrão da Supabase só permite destinatários autorizados da equipe. Configure SMTP próprio para enviar confirmações aos usuários.";
   }
   if (/already registered|user already exists/.test(details)) {
     return "Este e-mail já possui uma conta. Entre ou use a recuperação de senha.";
@@ -152,13 +161,20 @@ export default function AccountAccess({
             : await supabase.auth.resetPasswordForEmail(email, {
                 redirectTo: window.location.origin,
               });
+      const signupHasSession =
+        current === "signup" &&
+        !result.error &&
+        "session" in result.data &&
+        !!result.data.session;
       setMessage(
         result.error
           ? getAuthErrorMessage(result.error, current)
           : current === "login"
             ? "Você entrou na sua conta. A sincronização dos estudos foi iniciada."
             : current === "signup"
-              ? "Conta criada. Verifique seu e-mail para confirmar o cadastro."
+              ? signupHasSession
+                ? "Conta criada. Você já está conectado e pode sincronizar seus dados."
+                : "A conta foi criada, mas o servidor não iniciou uma sessão. Tente entrar; se falhar, verifique as configurações de Auth do Supabase."
               : "Enviamos um link de recuperação para seu e-mail.",
       );
       setMessageIsError(!!result.error);
@@ -293,37 +309,6 @@ export default function AccountAccess({
                   ? "Criar conta"
                   : "Enviar link de recuperação"}
           </GlassButton>
-          {current === "login" && (
-            <GlassButton
-              id={`${idPrefix}-auth-google`}
-              type="button"
-              disabled={pending}
-              onClick={async () => {
-                setPending(true);
-                setMessage("");
-                setMessageIsError(false);
-                try {
-                  const { error } = await supabase!.auth.signInWithOAuth({
-                    provider: "google",
-                    options: { redirectTo: window.location.origin },
-                  });
-                  setMessage(
-                    error
-                      ? getAuthErrorMessage(error, "login")
-                      : "Redirecionando para o Google…",
-                  );
-                  setMessageIsError(!!error);
-                } catch (error) {
-                  setMessage(getAuthErrorMessage(error, "login"));
-                  setMessageIsError(true);
-                } finally {
-                  setPending(false);
-                }
-              }}
-            >
-              Continuar com Google
-            </GlassButton>
-          )}
           <div className={styles.accountLinks}>
             {current !== "reset" && (
               <button

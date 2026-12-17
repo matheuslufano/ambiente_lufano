@@ -6,6 +6,7 @@ import type { VisualAssetKind } from "../../types";
 import { GlassButton } from "../Glass/Glass";
 import styles from "./ImageSettings.module.css";
 import { useStudyStore } from "../../store/useStudyStore";
+import AvatarCropper from "./AvatarCropper";
 export default function ImageSettings({
   kind,
   idPrefix = "settings",
@@ -17,7 +18,30 @@ export default function ImageSettings({
   const mode = useStudyStore((state) => state.preferences.wallpaper);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [cropFile, setCropFile] = useState<File | null>(null);
   const avatar = kind === "avatar";
+  async function saveImage(file: File): Promise<{ success: boolean; message?: string }> {
+    setBusy(true);
+    setMessage("");
+    try {
+      const persistence = await saveVisualAsset(kind, file);
+      setMessage(
+        avatar && persistence === "synced"
+          ? "Foto salva no Storage e vinculada ao perfil da sua conta."
+          : avatar
+            ? "Foto salva somente neste dispositivo. Entre na sua conta para sincronizá-la."
+            : "Imagem salva neste dispositivo.",
+      );
+      if (avatar) setCropFile(null);
+      return { success: true };
+    } catch (reason) {
+      const errorMessage = reason instanceof Error ? reason.message : "Não foi possível salvar.";
+      setMessage(errorMessage);
+      return { success: false, message: errorMessage };
+    } finally {
+      setBusy(false);
+    }
+  }
   return (
     <section
       id={`${idPrefix}-image-${kind}`}
@@ -58,25 +82,9 @@ export default function ImageSettings({
               const input = e.currentTarget;
               const file = input.files?.[0];
               if (!file) return;
-              setBusy(true);
-              setMessage("");
-              try {
-                await saveVisualAsset(kind, file);
-                setMessage(
-                  avatar
-                    ? "Foto salva e sincronizada com sua conta."
-                    : "Imagem salva neste dispositivo.",
-                );
-              } catch (reason) {
-                setMessage(
-                  reason instanceof Error
-                    ? reason.message
-                    : "Não foi possível salvar.",
-                );
-              } finally {
-                setBusy(false);
-                input.value = "";
-              }
+              if (avatar) setCropFile(file);
+              else await saveImage(file);
+              input.value = "";
             }}
           />
         </label>
@@ -107,6 +115,15 @@ export default function ImageSettings({
         <p className={styles.message} role="status">
           {message || error}
         </p>
+      )}
+      {cropFile && avatar && (
+        <AvatarCropper
+          file={cropFile}
+          idPrefix={idPrefix}
+          busy={busy}
+          onCancel={() => !busy && setCropFile(null)}
+          onConfirm={saveImage}
+        />
       )}
     </section>
   );

@@ -38,7 +38,7 @@
 .avatarFrame {
   position: relative;
   display: grid;
-  width: 112px;
+  width: 200px;
   aspect-ratio: 1;
   place-items: center;
   margin: 0;
@@ -46,7 +46,17 @@
   background: transparent;
 
   filter: drop-shadow(0 5px 8px #10182050);
-  flex: 0 0 112px;
+  flex: 0 0 200px;
+  animation: profileAvatarFloat 3.8s ease-in-out infinite;
+}
+@keyframes profileAvatarFloat {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-7px);
+  }
 }
 .avatarFrame::before {
   position: absolute;
@@ -86,25 +96,29 @@
 .avatar {
   position: absolute;
   z-index: 1;
-  top: 10%;
-  left: 10%;
-  height: 80%;
-  width: 80%;
+  top: 50%;
+  left: 50%;
+  height: 86%;
+  width: 86%;
+  display: grid;
+  place-items: center;
   border-radius: 50%;
   border: 0;
   background: linear-gradient(140deg, #b4bfa3, #748969);
   color: white;
   font-family: Georgia, serif;
-  font-size: 28px;
+  font-size: clamp(36px, 3vw, 56px);
   box-shadow: none;
   cursor: pointer;
   overflow: hidden;
   padding: 0;
+  transform: translate(-50%, -50%);
 }
 .avatar img {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: center;
   display: block;
 }
 .profile h2 {
@@ -1053,8 +1067,8 @@
     gap: 8px;
   }
   .avatarFrame {
-    width: 58px;
-    flex-basis: 58px;
+    width: 120px;
+    flex-basis: 120px;
   }
   .metrics {
     margin: 5px 0;
@@ -1095,8 +1109,8 @@
     gap: 6px;
   }
   .avatarFrame {
-    width: 88px;
-    flex-basis: 88px;
+    width: 148px;
+    flex-basis: 148px;
   }
   .metrics {
     gap: 4px;
@@ -1285,6 +1299,9 @@
   gap: 8px;
 }
 @media (prefers-reduced-motion: reduce) {
+  .avatarFrame {
+    animation: none;
+  }
   .levelFrameChoice {
     transition: none;
   }

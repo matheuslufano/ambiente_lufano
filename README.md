@@ -77,7 +77,7 @@ Os atalhos iniciais são Qconcursos, Gran Cursos, YouTube e Google Drive. O bot�
 - Biblioteca de áudio: permissão do microfone, gravar, pausar, retomar, salvar em IndexedDB, ouvir, renomear, listar gravações por disciplina e excluir. A lista de disciplinas mostra apenas aquelas com áudios salvos; a disciplina é selecionada ao salvar cada gravação. Requer HTTPS ou localhost e MediaRecorder. Áudios são independentes das sessões nesta versão.
 - Gráfico de distribuição de tempo/questões por disciplina, filtros dia/últimos sete dias/mês/ano, meta diária e sequência de dias. Simulados têm cadastro manual de resultados reais em Desempenho; o indicador usa a quantidade de registros, sem valores de demonstração.
 - Reprodução de uma música local com play/pause e volume; exportação CSV de sessões; backup/restauração dos dados de estudo em JSON, sem arquivos de áudio.
-- Cliente Supabase opcional para login/cadastro/e-mail, OAuth Google e solicitação de recuperação. Não há sincronização nem proteção de dados locais por conta nesta entrega.
+- Cliente Supabase opcional para login/cadastro/e-mail, solicitação de recuperação. Não há sincronização nem proteção de dados locais por conta nesta entrega.
 
 ## Questões diárias e histórico
 
@@ -157,7 +157,7 @@ O estado de estudo usa `localStorage` (`lufano-study-v1`), o Pomodoro usa `lufan
 
 Abra a engrenagem do Dock. Em **Perfil**, use **Adicionar foto**; em **Aparência**, use **Adicionar plano de fundo**. São aceitos JPG, PNG e WebP de até 10 MB. Cada campo possui prévia, validação, mensagens de erro/sucesso e remoção. A foto é aplicada ao avatar circular, e o fundo cobre a janela com desfoque leve para manter os painéis legíveis. A substituição aparece nos componentes abertos sem recarregar a página.
 
-A foto do perfil é mantida em cache no IndexedDB e sincronizada na conta autenticada pelo bucket privado `study-files`; alterações são propagadas às outras telas abertas. Fotos locais existentes são enviadas ao entrar quando ainda não há avatar na nuvem. Fundos, brasões e gravações continuam locais. A mesma tabela `visualAssets` guarda esses blobs e o brasão (`emblem`). Remover a foto restaura as iniciais; remover o fundo personalizado restaura o fundo selecionado. A imagem personalizada tem prioridade sobre as quatro opções padrão. O backup JSON/CSV não inclui os blobs de fotos, fundos, brasões ou áudios; mantenha os arquivos originais. Os metadados de origem do brasão entram no backup JSON e podem exigir novo acesso à internet após restauração.
+A foto do perfil é mantida em cache no IndexedDB e sincronizada na conta autenticada pelo bucket privado `study-files`; o caminho do objeto é salvo em `profiles.avatar_path`, e as alterações são propagadas às outras telas abertas. Fotos locais existentes são enviadas ao entrar quando ainda não há avatar na nuvem. Fundos, brasões e gravações continuam locais. A mesma tabela `visualAssets` guarda esses blobs e o brasão (`emblem`). Remover a foto restaura as iniciais; remover o fundo personalizado restaura o fundo selecionado. A imagem personalizada tem prioridade sobre as quatro opções padrão. O backup JSON/CSV não inclui os blobs de fotos, fundos, brasões ou áudios; mantenha os arquivos originais. Os metadados de origem do brasão entram no backup JSON e podem exigir novo acesso à internet após restauração.
 
 O fundo inicial de mesa de estudos é uma [fotografia de Michelle Mac no Unsplash](https://unsplash.com/photos/a-pink-notebook-and-a-calculator-on-a-table-qUH8UyooT6c), salva em `public/images/study-desk-wallpaper.jpg`. É uma imagem de ambiente; a foto pessoal da referência não é usada como foto do usuário.
 
@@ -242,7 +242,7 @@ A barra inferior usa ícones escuros sobre fundo cinza: iniciar, microfone, toma
 
 ## Acesso à conta no cabeçalho
 
-O cabeçalho mostra Entrar e Criar conta quando não há sessão autenticada, ou o e-mail conectado e Sair quando existe uma sessão Supabase. O formulário compartilhado com Configurações oferece login por e-mail, cadastro, login do Google e recuperação de senha. Para ativar, configure `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY`; sem essa configuração, o modal explica que a conta online está indisponível. O login ainda não sincroniza nem separa os estudos locais por usuário.
+O cabeçalho mostra Entrar e Criar conta quando não há sessão autenticada, ou o e-mail conectado e Sair quando existe uma sessão Supabase. O formulário compartilhado com Configurações oferece login por e-mail, cadastro, recuperação de senha. Para ativar, configure `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY`; sem essa configuração, o modal explica que a conta online está indisponível. O login ainda não sincroniza nem separa os estudos locais por usuário.
 
 # ambiente_lufano
 
@@ -278,7 +278,7 @@ O nome abaixo da foto usa o nome personalizado do perfil. Quando ainda estiver c
 
 A rota de acesso é `#/login`. `AccountGate` aguarda a restauração da sessão Supabase e só monta os painéis de estudo quando há sessão autenticada. Sem sessão, qualquer rota direciona para o login; sair da conta desmonta os painéis e retorna à tela de acesso. Uma sessão existente permite abrir as rotas internas normalmente; entrar pela tela de login leva ao início.
 
-`LoginPage` reutiliza `AccountAccess` em modo embutido para login por e-mail/senha, cadastro, Google e solicitação de recuperação de senha. O cadastro segue a configuração de confirmação de e-mail do Supabase: criar a conta sem receber uma sessão não libera os painéis. Sem configuração do Supabase, a página informa a indisponibilidade e não libera o acesso.
+`LoginPage` reutiliza `AccountAccess` em modo embutido para login e cadastro por e-mail e recuperação de senha. A confirmação de e-mail está desativada no projeto Supabase `ambiente_lufano`, então novos cadastros recebem sessão imediatamente e podem sincronizar os dados. Sem configuração do Supabase, a página informa a indisponibilidade e não libera o acesso.
 
 O cabeçalho autenticado mostra a conta e Sair; login e cadastro ficam na tela inicial. O bloqueio de interface não substitui as políticas RLS existentes. Não foram alteradas as regras de sincronização nem removidos dados locais.
 

@@ -22,6 +22,7 @@ import {
 } from "../Glass/Glass";
 import styles from "./StudyCalendar.module.css";
 import { db } from "../../lib/db";
+import { currentUserId } from "../../lib/visualAssets";
 import type { AudioNote, StudySession } from "../../types";
 type CalendarView = "week" | "month" | "year";
 type NotebookDestination = "records" | "notes";
@@ -51,7 +52,9 @@ export default function StudyCalendar({
   );
   const [sessionAudioNotes, setSessionAudioNotes] = useState<AudioNote[]>([]);
   useEffect(() => {
-    void db.audioNotes.toArray().then(setSessionAudioNotes);
+    void currentUserId().then((userId) =>
+      db.audioNotes.where("ownerId").equals(userId ?? "guest").toArray(),
+    ).then(setSessionAudioNotes);
   }, [selected]);
   const today = dateKey(new Date());
   const monthStart = new Date(cursor.getFullYear(), cursor.getMonth(), 1);

@@ -1,1 +1,27 @@
-﻿project_id = "lufano-estudos"
+project_id = "lufano-estudos"
+
+[remotes.ambiente_lufano]
+project_id = "uujmleokmbheoasvazey"
+
+[remotes.ambiente_lufano.auth]
+additional_redirect_urls = ["http://localhost:5173", "https://ambientelufano-2na8-matheus-projects-434decf8.vercel.app/", "https://ambientelufano-2na8-matheus-projects-434decf8.vercel.app/**", "https://ambientelufano-*-2na8-matheus-projects-434decf8.vercel.app", "https://ambientelufano-*-2na8-matheus-projects-434decf8.vercel.app/**", "https://ambientelufano-matheus-projects-434decf8.vercel.app/", "https://ambientelufano-matheus-projects-434decf8.vercel.app/**", "https://ambientelufano-*-matheus-projects-434decf8.vercel.app", "https://ambientelufano-*-matheus-projects-434decf8.vercel.app/**"]
+site_url = "https://ambientelufano-matheus-projects-434decf8.vercel.app/"
+
+[remotes.ambiente_lufano.auth.email]
+enable_confirmations = false
+max_frequency = "1m0s"
+otp_length = 8
+
+[remotes.ambiente_lufano.auth.sms]
+enable_confirmations = true
+
+[remotes.ambiente_lufano.db.pooler]
+default_pool_size = 15
+max_client_conn = 200
+
+[remotes.ambiente_lufano.storage.vector]
+enabled = false
+
+[remotes.ambiente_lufano.auth.mfa.totp]
+enroll_enabled = true
+verify_enabled = true

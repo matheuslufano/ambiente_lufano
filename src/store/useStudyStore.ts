@@ -19,9 +19,7 @@ import type {
   DailyQuestionRecord,
 } from "../types";
 import { dateKey, elapsedSeconds } from "../lib/time";
-import { defaultShortcuts } from "../lib/shortcuts";
 import {
-  defaultSubjectGroups,
   initialSubjects,
   normalizeCurriculum,
 } from "../lib/curriculum";
@@ -219,19 +217,19 @@ export const useStudyStore = create<StudyState>()(
         set((state) => ({
           mockExams: state.mockExams.filter((exam) => exam.id !== id),
         })),
-      shortcuts: defaultShortcuts,
+      shortcuts: [],
       setShortcuts: (shortcuts) => set({ shortcuts }),
       goal: {
-        institution: "Polícia Civil do Tocantins",
-        title: "PC - TO",
-        role: "Polícia Civil",
-        board: "FGV",
-        year: 2027,
-        salary: "7.917,97",
+        institution: "",
+        title: "",
+        role: "",
+        board: "",
+        year: new Date().getFullYear(),
+        salary: "",
         examDate: "",
       },
-      subjects: initialSubjects,
-      subjectGroups: defaultSubjectGroups,
+      subjects: [],
+      subjectGroups: [],
       sessions: [],
       addManualSession: (session) => {
         if (
@@ -416,25 +414,6 @@ export const useStudyStore = create<StudyState>()(
       version: 8,
       migrate: (persisted, fromVersion) => {
         const state = persisted as StudyState;
-        // Upgrade only the untouched starter goal; preserve the user's edits.
-        if (
-          state.goal.institution === "Meu objetivo de estudo" &&
-          state.goal.title === "Concurso público" &&
-          state.goal.role === "Defina seu cargo" &&
-          state.goal.board === "A definir" &&
-          !state.goal.salary &&
-          !state.goal.examDate &&
-          state.goal.year === 2027
-        ) {
-          state.goal = {
-            ...state.goal,
-            institution: "Polícia Civil do Tocantins",
-            title: "PC - TO",
-            role: "Polícia Civil",
-            board: "FGV",
-            salary: "7.917,97",
-          };
-        }
         const legacyIds = [
           "portugues",
           "constitucional",
@@ -507,7 +486,7 @@ export const useStudyStore = create<StudyState>()(
           studyPosts: state.studyPosts ?? [],
           mockExams: state.mockExams ?? [],
           dailyQuestionRecords: state.dailyQuestionRecords ?? [],
-          shortcuts: state.shortcuts ?? defaultShortcuts,
+          shortcuts: state.shortcuts ?? [],
           ...curriculum,
           preferences: {
             ...state.preferences,

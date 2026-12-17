@@ -6,11 +6,33 @@ const avatarBucket = "study-files";
 const avatarFolder = "visual-assets";
 const avatarPath = (userId: string) => `${userId}/${avatarFolder}/avatar`;
 
-async function currentUserId() {
+export async function currentUserId() {
   if (!supabase) return null;
-  const { data, error } = await supabase.auth.getUser();
+  const { data, error } = await supabase.auth.getSession();
   if (error) throw error;
-  return data.user?.id ?? null;
+  return data.session?.user.id ?? null;
+}
+
+export function visualAssetId(kind: VisualAssetKind, userId: string | null) {
+  return `${userId ?? "guest"}:${kind}`;
+}
+
+async function saveAvatarPath(userId: string, path: string | null) {
+  if (!supabase) return;
+  const { error } = await supabase
+    .from("profiles")
+    .upsert({ id: userId, avatar_path: path }, { onConflict: "id" });
+  if (error) throw error;
+}
+
+export async function clearAccountAvatar(userId: string) {
+  await db.visualAssets.delete(visualAssetId("avatar", userId));
+  if (!supabase) return;
+  const { error } = await supabase.storage
+    .from(avatarBucket)
+    .remove([avatarPath(userId)]);
+  if (error && !error.message.toLowerCase().includes("not found")) throw error;
+  await saveAvatarPath(userId, null);
 }
 
 async function publishAvatarChange(userId: string) {
@@ -45,26 +67,24 @@ export async function syncAvatarFromCloud() {
     .from(avatarBucket)
     .download(avatarPath(userId));
   if (error) {
-    if (error.message.toLowerCase().includes("not found")) {
-      const localAvatar = await db.visualAssets.get("avatar");
-      if (localAvatar) {
-        const { error: uploadError } = await supabase.storage
-          .from(avatarBucket)
-          .upload(avatarPath(userId), localAvatar.blob, {
-            upsert: true,
-            contentType: localAvatar.blob.type || "image/png",
-            cacheControl: "3600",
-          });
-        if (uploadError) throw uploadError;
-        await publishAvatarChange(userId);
-      }
+    if (
+      error.message.toLowerCase().includes("not found") ||
+      ("status" in error && String(error.status) === "404")
+    ) {
+      // Legacy global avatar entries have no reliable owner; never copy one
+      // into a different account. The signed-in user can upload their own.
       return;
     }
     throw error;
   }
   const latestUserId = await currentUserId();
   if (latestUserId !== userId) return;
-  await db.visualAssets.put({ id: "avatar", blob, name: "Foto de perfil" });
+  await db.visualAssets.put({
+    id: visualAssetId("avatar", userId),
+    blob,
+    name: "Foto de perfil",
+  });
+  await saveAvatarPath(userId, avatarPath(userId));
 }
 
 /** Subscribes to account avatar changes and refreshes the local cache. */
@@ -101,7 +121,10 @@ export function subscribeToAvatarChanges(onError: (message: string) => void) {
 }
 
 /** Validates, caches locally, and syncs account avatars to private storage. */
-export async function saveVisualAsset(id: VisualAssetKind, file: File) {
+export async function saveVisualAsset(
+  id: VisualAssetKind,
+  file: File,
+): Promise<"synced" | "local"> {
   if (!imageTypes.has(file.type))
     throw new Error("Escolha uma imagem JPG, PNG ou WebP.");
   if (file.size > 10 * 1024 * 1024)
@@ -118,9 +141,13 @@ export async function saveVisualAsset(id: VisualAssetKind, file: File) {
   } finally {
     URL.revokeObjectURL(url);
   }
-  await db.visualAssets.put({ id, blob: file, name: file.name });
+  const userId = await currentUserId();
+  await db.visualAssets.put({
+    id: visualAssetId(id, userId),
+    blob: file,
+    name: file.name,
+  });
   if (id === "avatar" && supabase) {
-    const userId = await currentUserId();
     if (userId) {
       const { error } = await supabase.storage.from(avatarBucket).upload(
         avatarPath(userId),
@@ -129,19 +156,23 @@ export async function saveVisualAsset(id: VisualAssetKind, file: File) {
       );
       if (error)
         throw new Error(`Foto salva neste dispositivo, mas nÃ£o sincronizada: ${error.message}`);
+      await saveAvatarPath(userId, avatarPath(userId));
       await publishAvatarChange(userId);
+      return "synced";
     }
   }
+  return "local";
 }
 
 export async function removeVisualAsset(id: VisualAssetKind) {
-  await db.visualAssets.delete(id);
-  if (id !== "avatar" || !supabase) return;
   const userId = await currentUserId();
+  await db.visualAssets.delete(visualAssetId(id, userId));
+  if (id !== "avatar" || !supabase) return;
   if (!userId) return;
   const { error } = await supabase.storage
     .from(avatarBucket)
     .remove([avatarPath(userId)]);
   if (error) throw error;
+  await saveAvatarPath(userId, null);
   await publishAvatarChange(userId);
 }
