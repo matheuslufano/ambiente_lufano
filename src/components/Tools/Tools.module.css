@@ -303,19 +303,6 @@
   font-size: 11px;
   color: #bf6e5b;
 }
-.audioSearch {
-  display: flex !important;
-  flex-direction: row !important;
-  align-items: center;
-  background: var(--inset);
-  padding-left: 12px;
-  border-radius: 10px;
-  border: 1px solid var(--control-border);
-}
-.audioSearch input {
-  border: 0 !important;
-  background: transparent !important;
-}
 .audioWorkspace {
   display: flex;
   flex: 1;
@@ -351,8 +338,76 @@
   padding: 8px 10px;
   font-size: 11px;
 }
-.audioComposer .audioSearch {
-  margin-top: 1px;
+.audioSaveForm {
+  display: grid;
+  gap: 9px;
+  padding: 11px;
+  border: 1px solid var(--separator);
+  border-radius: 12px;
+  background: var(--inset);
+}
+.audioSaveForm label,
+.audioFilter {
+  display: grid;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.audioSaveForm select,
+.audioFilter select {
+  width: 100%;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--control-border);
+  border-radius: 9px;
+  background: var(--control);
+  color: var(--text);
+  font: inherit;
+}
+.audioSaveForm > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.audioLibrary {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  margin-top: 10px;
+}
+.audioLibraryToggle {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 38px;
+  margin-top: 2px;
+  padding: 7px 10px;
+  border: 1px solid var(--separator);
+  border-radius: 10px;
+  background: var(--control);
+  color: var(--text);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+  transition: border-color 150ms ease, background 150ms ease;
+}
+.audioLibraryToggle:hover {
+  border-color: var(--accent);
+  background: var(--inset);
+}
+.audioLibraryToggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.audioLibraryToggle svg {
+  color: var(--muted);
+  transition: transform 160ms ease;
+}
+.audioLibraryToggle[aria-expanded="true"] svg {
+  transform: rotate(180deg);
 }
 .audioList {
   display: flex;
@@ -361,8 +416,16 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  margin-top: 12px;
+  margin-top: 8px;
   padding: 1px 2px 2px 0;
+}
+.audioFilter {
+  flex: 0 0 auto;
+  margin-bottom: 2px;
+  padding: 10px;
+  border: 1px solid var(--separator);
+  border-radius: 10px;
+  background: var(--inset);
 }
 .audioEmptyState {
   flex: 1;

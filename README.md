@@ -24,7 +24,15 @@ O dashboard é a rota `/`. Os painéis são trocados dentro da aplicação. O ob
 
 A primeira coluna contém três seções: **Objetivo** (brasão, instituição, concurso, cargo, banca e salário), **Matérias** (grupos expansíveis) e **Atalhos de estudo** no rodapé. O lápis abre o modal completo do objetivo. A data da prova continua editável no modal. O brasão dourado de PC-TO da imagem fornecida aparece como alternativa local quando nenhum resultado da API foi escolhido; não é apresentado como download validado de uma fonte externa.
 
+## Menu Edital e configurações do site
+
+O botão **Ajustes** no dock inferior abre o menu central **Menu Edital e configurações**, com seções para editar edital e matérias, atalhos de estudo, perfil e conta, aparência, ritmo de estudo e dados/backup. A edição do edital reaproveita o formulário existente; preferências visuais e de estudo continuam salvas no armazenamento local do aplicativo.
+
 ## Marcadores dos cadernos
+
+Na leitura, o quadro marrom contorna de perto a dupla de paginas, enquanto os marcadores ficam nas laterais externas; em telas estreitas, paginas, quadro e marcadores encolhem juntos.
+
+Ao abrir **Seus cadernos** pelo dock, o painel central se expande para ocupar o dashboard e as colunas laterais ficam ocultas. Fechar a tela restaura o layout anterior.
 
 Antes de excluir uma folha, o modal informa seu título e número e oferece **Cancelar** e **Excluir folha**. Fechar o modal ou pressionar Escape cancela sem alterar as anotações; a animação só começa após confirmar.
 
@@ -59,18 +67,21 @@ Os atalhos iniciais são Qconcursos, Gran Cursos, YouTube e Google Drive. O bot�
 ## Funcionalidades implementadas
 
 - Material de vidro compartilhado, painéis neutros próximos da referência, temas claro/escuro/sistema, fundo de mesa de estudos e três fundos abstratos, redução de movimento e fallback sem backdrop-filter.
-- Dashboard de três colunas; tablet em duas colunas; navegação entre painéis no celular, áreas seguras e Dock inferior.
+- Dashboard em três colunas no desktop, com calendário central, painéis laterais e Dock horizontal fixo. No tablet, o calendário ou as matérias alternam ao lado do painel do estudante; no celular, os três painéis alternam por abas. Em janelas baixas, os painéis preservam a altura da tela e rolam seu conteúdo internamente.
 - Objetivo editável, grupos expansíveis, matérias expansíveis com tópicos do edital, metas Q/H e indicadores derivados das sessões salvas.
 - Calendário mensal, semanal e anual; planejamento por data, exclusão e reagendamento por arraste no desktop. O modo semanal mostra sete dias, sem grade horária.
 - Cronômetro com pausas e persistência após recarga; conclusão exige resumo, questões e acertos válidos. Uma sessão concluída atualiza calendário, indicadores e gráficos.
 - Pomodoro Three.js/R3F com corpo, folhas, escala e materiais, rotação vinculada ao tempo restante, ajuste por arraste e controle alternativo de duração acessível. Pausas de 5/15 minutos, quatro indicadores de ciclo e estado persistido. Não inicia ciclos automaticamente. A contagem Pomodoro não cria outra sessão; o registro estatístico usa exclusivamente a sessão de estudo. Ao acabar o foco, pausa a sessão ativa para não contar descanso. A geometria é uma aproximação inicial da referência, sem numeração 3D na escala.
 - Cadernos por disciplina, editor TipTap com negrito, itálico e listas; gravação automática local. As capas têm perspectiva CSS.
 - Flashcards com frente/verso em 3D, criação, exclusão e intervalos simples: Errei = 1 minuto; outras avaliações multiplicam o intervalo e agendam a próxima revisão. A fórmula é inicial, não FSRS/SM-2 completo.
-- Biblioteca de áudio: permissão do microfone, gravar, pausar, retomar, salvar em IndexedDB, ouvir, renomear, pesquisar e excluir. Requer HTTPS ou localhost e MediaRecorder. Áudios são independentes das sessões nesta versão.
+- Biblioteca de áudio: permissão do microfone, gravar, pausar, retomar, salvar em IndexedDB, ouvir, renomear, listar gravações por disciplina e excluir. A lista de disciplinas mostra apenas aquelas com áudios salvos; a disciplina é selecionada ao salvar cada gravação. Requer HTTPS ou localhost e MediaRecorder. Áudios são independentes das sessões nesta versão.
 - Gráfico de distribuição de tempo/questões por disciplina, filtros dia/últimos sete dias/mês/ano, meta diária e sequência de dias. Simulados têm cadastro manual de resultados reais em Desempenho; o indicador usa a quantidade de registros, sem valores de demonstração.
 - Reprodução de uma música local com play/pause e volume; exportação CSV de sessões; backup/restauração dos dados de estudo em JSON, sem arquivos de áudio.
 - Cliente Supabase opcional para login/cadastro/e-mail, OAuth Google e solicitação de recuperação. Não há sincronização nem proteção de dados locais por conta nesta entrega.
 
+## Questões diárias e histórico
+
+Na métrica **Questões**, filtre o período por Hoje, 7, 15 ou 30 dias, Desde o início ou pelo calendário de dois meses. Os gráficos mostram questões feitas, acertos e erros; o desempenho por matéria e os totais acompanham o intervalo selecionado. O botão **Questões salvas** expande a tabela de lançamentos, onde é possível editar quantidades/acertos ou apagar um registro. As alterações persistem no armazenamento de estudo e seguem a sincronização da conta quando o workspace Supabase está configurado.
 ## PET — companheira de estudos
 
 A terceira coluna mantém foto, nome, questões, tempo e simulados acima do seletor de matérias e das abas **Pet / Tempo de estudo / Linha do tempo / Desempenho / Matérias**. O objetivo permanece na primeira coluna; uma edição concorrente que ocultou a linha do objetivo no perfil foi preservada. O minigame usa somente a área branca abaixo das abas, com cenário quadrado 1:1 e rolagem própria. As ferramentas do Dock, inclusive Pomodoro, abrem nessa mesma área e possuem botão de fechar. Depois de abertas, permanecem montadas quando ocultas para preservar seu estado; o cálculo do Pomodoro não foi alterado.
@@ -146,7 +157,7 @@ O estado de estudo usa `localStorage` (`lufano-study-v1`), o Pomodoro usa `lufan
 
 Abra a engrenagem do Dock. Em **Perfil**, use **Adicionar foto**; em **Aparência**, use **Adicionar plano de fundo**. São aceitos JPG, PNG e WebP de até 10 MB. Cada campo possui prévia, validação, mensagens de erro/sucesso e remoção. A foto é aplicada ao avatar circular, e o fundo cobre a janela com desfoque leve para manter os painéis legíveis. A substituição aparece nos componentes abertos sem recarregar a página.
 
-As imagens são salvas como blobs em `visualAssets`, na versão 2 do IndexedDB `lufano-offline`; não ficam no localStorage nem são enviadas ao Supabase. A mesma tabela também guarda o brasão escolhido (`emblem`). A atualização preserva a tabela de gravações. Remover a foto restaura as iniciais; remover o fundo personalizado restaura o fundo selecionado. A imagem personalizada tem prioridade sobre as quatro opções padrão. O backup JSON/CSV não inclui os blobs de fotos, fundos, brasões ou áudios; mantenha os arquivos originais. Os metadados de origem do brasão entram no backup JSON e podem exigir novo acesso à internet após restauração.
+A foto do perfil é mantida em cache no IndexedDB e sincronizada na conta autenticada pelo bucket privado `study-files`; alterações são propagadas às outras telas abertas. Fotos locais existentes são enviadas ao entrar quando ainda não há avatar na nuvem. Fundos, brasões e gravações continuam locais. A mesma tabela `visualAssets` guarda esses blobs e o brasão (`emblem`). Remover a foto restaura as iniciais; remover o fundo personalizado restaura o fundo selecionado. A imagem personalizada tem prioridade sobre as quatro opções padrão. O backup JSON/CSV não inclui os blobs de fotos, fundos, brasões ou áudios; mantenha os arquivos originais. Os metadados de origem do brasão entram no backup JSON e podem exigir novo acesso à internet após restauração.
 
 O fundo inicial de mesa de estudos é uma [fotografia de Michelle Mac no Unsplash](https://unsplash.com/photos/a-pink-notebook-and-a-calculator-on-a-table-qUH8UyooT6c), salva em `public/images/study-desk-wallpaper.jpg`. É uma imagem de ambiente; a foto pessoal da referência não é usada como foto do usuário.
 
@@ -160,7 +171,8 @@ O esquema PostgreSQL versionado cobre objetivos, grupos, matérias, tópicos, se
 
 Para criar o banco, siga [supabase/README.md](supabase/README.md): crie o projeto, associe a CLI com `supabase link`, revise o destino e aplique `npx supabase db push`. Configure as duas variáveis de `.env.example` para habilitar Auth. Nunca exponha `service_role`/secret no cliente.
 
-**Importante:** aplicar o esquema não migra os registros atuais do navegador. Estudos, imagens, áudios e PET ainda não sincronizam com as tabelas/bucket; continuam locais. Faça backup pelo app antes de qualquer transição. Não apliquei a migração nem enviei dados para um projeto remoto.
+**Importante:** aplicar o esquema não migra os demais dados atuais do navegador. Estudos, fundos, brasões, áudios e PET continuam locais; o avatar é sincronizado após login quando o bucket privado `study-files` e suas políticas estiverem aplicados. Faça backup pelo app antes de qualquer transição. Não apliquei a migração nem enviei dados para um projeto remoto.
+
 ## Android
 
 O Capacitor está configurado com `br.com.lufano.espacodeestudo` e `webDir: dist`. Com Android Studio/JDK/SDK instalados:
@@ -231,18 +243,57 @@ A barra inferior usa ícones escuros sobre fundo cinza: iniciar, microfone, toma
 ## Acesso à conta no cabeçalho
 
 O cabeçalho mostra Entrar e Criar conta quando não há sessão autenticada, ou o e-mail conectado e Sair quando existe uma sessão Supabase. O formulário compartilhado com Configurações oferece login por e-mail, cadastro, login do Google e recuperação de senha. Para ativar, configure `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY`; sem essa configuração, o modal explica que a conta online está indisponível. O login ainda não sincroniza nem separa os estudos locais por usuário.
-# ambiente_lufano
 
+# ambiente_lufano
 
 ## Registros das sessoes nos cadernos
 
+Nos dias com resumo ou gravacao, o calendario mostra atalhos pequenos no rodape do quadrado: o microfone abre os registros da materia e o caderno abre as anotacoes dessa materia.
+
 A folha 2 de cada caderno agrupa resumos e audios por data, com rolagem propria. O sumario oferece acesso direto; as notas existentes passam para a folha 3, preservando as chaves salvas. A folha de registros nao pode ser excluida.
 
-Novas gravacoes armazenam sessionStartedAt para acompanhar a sessao. Audios antigos aparecem na data de gravacao, sem atribuir uma sessao por suposicao. Os arquivos permanecem no IndexedDB local. O player mantem uma URL estavel, permite download e informa falhas de reproducao.
+Cada cartao de sessao tem um controle para recolher ou expandir o texto do resumo e o audio associado, mantendo assunto, duracao e acertos visiveis.
 
+Novas gravacoes armazenam sessionStartedAt para acompanhar a sessao. Audios antigos aparecem na data de gravacao, sem atribuir uma sessao por suposicao. Os arquivos permanecem no IndexedDB local. O player mantem uma URL estavel, permite download e informa falhas de reproducao.
 
 ### Player e gravacao dos resumos
 
 A pagina de registros respeita a margem vermelha, destaca o titulo em negrito e separa as sessoes em cartoes. O icone de som expande o player com pausa, busca, velocidade de 0,75x a 2x, retorno de dez segundos e download. Recolher pausa a reproducao.
 
 Ao salvar a sessao, o aplicativo aguarda o evento final do gravador antes de persistir o Blob. Falhas aparecem dentro do modal e preservam o audio para uma nova tentativa. O codec e escolhido entre os formatos suportados pelo navegador. Arquivos antigos vazios ou ausentes nao podem ser recuperados por esta correcao.
+
+## Nível de estudo e molduras
+
+O perfil começa no nível 1 e avança um nível por conjunto completo das três metas: questões, horas e simulados. Com as metas padrão, 100 questões, 10 horas e 2 simulados liberam o nível 2; o dobro libera o nível 3. O XP do pet permanece independente.
+
+O perfil e o modal usam getProfileLevelProgress, em src/lib/profileFrames.ts, com os registros reais. As barras acompanham as metas acumuladas do próximo nível. Salvar metas ou remover registros recalcula a progressão; cancelar descarta o rascunho. A moldura escolhida permanece equipada enquanto disponível; caso contrário, usa-se a maior desbloqueada.
+
+As 21 molduras correspondem aos níveis de estudo 1 a 21. IDs e URLs históricos são preservados para compatibilidade. O nível continua aumentando depois da última moldura.
+
+A grade de molduras exibe três colunas no desktop, duas até 600 px e uma até 460 px. Cada cartão informa as metas acumuladas de questões, horas e simulados para sua conquista, atualizadas conforme o rascunho das metas.
+
+O nome abaixo da foto usa o nome personalizado do perfil. Quando ainda estiver como “Estudante”, usa full_name, name ou display_name da conta autenticada. Sem nome disponível, solicita definir o nome no perfil, sem inventar uma identidade. A mesma resolução é usada nas iniciais das molduras.
+
+## Tela inicial de acesso
+
+A rota de acesso é `#/login`. `AccountGate` aguarda a restauração da sessão Supabase e só monta os painéis de estudo quando há sessão autenticada. Sem sessão, qualquer rota direciona para o login; sair da conta desmonta os painéis e retorna à tela de acesso. Uma sessão existente permite abrir as rotas internas normalmente; entrar pela tela de login leva ao início.
+
+`LoginPage` reutiliza `AccountAccess` em modo embutido para login por e-mail/senha, cadastro, Google e solicitação de recuperação de senha. O cadastro segue a configuração de confirmação de e-mail do Supabase: criar a conta sem receber uma sessão não libera os painéis. Sem configuração do Supabase, a página informa a indisponibilidade e não libera o acesso.
+
+O cabeçalho autenticado mostra a conta e Sair; login e cadastro ficam na tela inicial. O bloqueio de interface não substitui as políticas RLS existentes. Não foram alteradas as regras de sincronização nem removidos dados locais.
+
+## Revis?o de interface conforme refer?ncia do painel
+
+A composi??o inicial mant?m tr?s colunas com laterais limitadas a 320/360 px e o calend?rio ocupando o espa?o restante. Em tablet e celular, a p?gina inicial usa as abas Objetivo, Calend?rio e Meu progresso. Atividades mant?m calend?rio, hist?rico, mat?rias e filtros; seus filtros agora s?o recolh?veis e seu calend?rio n?o fica espremido em celular. As rotas internas mant?m seus dados e controles; planejar atividades segue alimentando o calend?rio inicial.
+
+O resumo de evolu??o usa apenas sess?es, meta di?ria existente, metas de moldura e XP real do pet. A sequ?ncia conta datas locais com estudo conclu?do, deixando a sequ?ncia de ontem ativa at? o fim do dia atual. XP ? identificado como XP do pet, separado do n?vel de estudo. Conquistas indicam a maior moldura realmente liberada, sem fabricar conquistas recentes. Per?odos sem dados mostram uma a??o curta para estudar ou planejar, em vez de um gr?fico de zero. Artigos externos s?o rotulados e abrem em nova aba; Meus textos continuam salvos localmente.
+
+Revis?o local em Chrome: 1366?768, 1440?900, 1920?1080, tablet 834?768 e celular 390?768. Conferidas as seis rotas existentes; sem rolagem horizontal e sem IDs duplicados nas larguras verificadas. A publica??o informada em https://ambientelufano-2na8.vercel.app/ respondeu, mas n?o foi alterada; a revis?o das novas mudan?as ocorreu no preview local. N?o foi usado conjunto fict?cio para demonstrar o gr?fico. A vers?o preenchida da refer?ncia depende das sess?es e simulados reais de cada conta.
+
+## Painel de metricas do perfil
+
+O avatar centralizado abre a personalizacao do perfil; abaixo dele ficam o nome e o progresso do nivel. Os botoes Questoes, Tempo, Simulados e Nivel selecionam telas no proprio painel. Questoes aceita registros diarios por materia, data, total e acertos, e mostra a atividade da semana. Tempo reutiliza os graficos de sessoes. Simulados permite adicionar e editar resultados e comparar o aproveitamento. Nivel apresenta as tres metas e abre a configuracao de metas e molduras.
+
+Os registros diarios de questoes ficam no armazenamento local existente do estudo e entram nos totais do perfil e nas metas de nivel. Registros existentes sao preservados pela migracao do armazenamento.
+
+Cada simulado permite escolher a cor da capa no cadastro e na edicao. A cor selecionada fica salva junto com os resultados, e registros antigos usam uma cor padrao.

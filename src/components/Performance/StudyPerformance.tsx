@@ -13,7 +13,11 @@ import {
   YAxis,
 } from "recharts";
 import { useStudyStore } from "../../store/useStudyStore";
-import { GlassIconButton, GlassSegmentedControl } from "../Glass/Glass";
+import {
+  GlassButton,
+  GlassIconButton,
+  GlassSegmentedControl,
+} from "../Glass/Glass";
 import {
   buildStudyChartData,
   type StudyChartPeriod,
@@ -42,13 +46,20 @@ export default function StudyPerformance({
   mode = "time",
   activeMetric,
   initialGrouping = "subjects",
+  onStudy,
 }: {
+  onStudy?: () => void;
   subjectId?: string;
   mode?: "time" | "performance";
   activeMetric?: ProfileMetric;
   initialGrouping?: "subjects" | "topics";
 }) {
-  const { sessions: allSessions, subjects, mockExams } = useStudyStore();
+  const {
+    sessions: allSessions,
+    subjects,
+    mockExams,
+    dailyQuestionRecords,
+  } = useStudyStore();
   const sessions = allSessions.filter(
     (session) => !subjectId || session.subjectId === subjectId,
   );
@@ -65,15 +76,38 @@ export default function StudyPerformance({
   );
   const [year, setYear] = useState(new Date().getFullYear());
   const [grouping, setGrouping] = useState(initialGrouping);
+  const chartSessions = useMemo(
+    () =>
+      metric === "questions"
+        ? [
+          ...sessions,
+          ...dailyQuestionRecords
+            .filter((record) => !subjectId || record.subjectId === subjectId)
+            .map((record) => ({
+              id: record.id,
+              subjectId: record.subjectId,
+              topic: "Questões registradas",
+              startedAt: new Date(`${record.date}T12:00:00`).getTime(),
+              endedAt: new Date(`${record.date}T12:00:00`).getTime(),
+              duration: 0,
+              questions: record.questions,
+              correct: record.correct,
+              summary: "Registro diário de questões",
+              date: record.date,
+            })),
+          ]
+        : sessions,
+    [metric, sessions, dailyQuestionRecords, subjectId],
+  );
   const chartData = useMemo(
     () =>
-      buildStudyChartData(sessions, subjects, {
+      buildStudyChartData(chartSessions, subjects, {
         period,
         year,
         metric: metric === "time" ? "time" : "questions",
         grouping,
       }),
-    [sessions, subjects, period, year, metric, grouping],
+    [chartSessions, subjects, period, year, metric, grouping],
   );
   const now = new Date();
   const periodStart = new Date(
@@ -126,9 +160,15 @@ export default function StudyPerformance({
   const total = metric === "exams" ? examData.length : chartData.total;
   const attemptedQuestions =
     sessions.reduce((sum, session) => sum + session.questions, 0) +
+    dailyQuestionRecords
+      .filter((record) => !subjectId || record.subjectId === subjectId)
+      .reduce((sum, record) => sum + record.questions, 0) +
     mockExams.reduce((sum, exam) => sum + exam.total, 0);
   const correctQuestions =
     sessions.reduce((sum, session) => sum + session.correct, 0) +
+    dailyQuestionRecords
+      .filter((record) => !subjectId || record.subjectId === subjectId)
+      .reduce((sum, record) => sum + record.correct, 0) +
     mockExams.reduce((sum, exam) => sum + exam.correct, 0);
   const pieData = chartData.series
     .map((item) => ({
@@ -197,168 +237,168 @@ export default function StudyPerformance({
           </GlassIconButton>
         )}
       </div>
-      <div className={styles.chart}>
-        {metric === "exams" ? (
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart
-              data={examData}
-              margin={{ top: 10, right: 8, bottom: 4, left: 0 }}
-            >
-              <CartesianGrid strokeDasharray="3 3" vertical={false} />
-              <XAxis dataKey="name" tick={{ fontSize: 10 }} />
-              <YAxis
-                domain={[0, 100]}
-                tick={{ fontSize: 9 }}
-                tickFormatter={(value) => `${value}%`}
-                width={34}
-              />
-              <Tooltip
-                content={({ active, payload, label }) => {
-                  if (!active || !payload?.length) return null;
-                  const exam = payload[0].payload as (typeof examData)[number];
-                  return (
-                    <div className={styles.chartTooltip}>
-                      <strong>{exam.title || label}</strong>
-                      <span>{exam.questions} questões feitas</span>
-                      <span>{exam.correct} acertadas</span>
-                      <span>{exam.incorrect} erradas</span>
-                      <span>{exam.value}% de aproveitamento</span>
-                    </div>
-                  );
-                }}
-              />
-              <Bar dataKey="value" name="Aproveitamento" radius={[4, 4, 0, 0]}>
-                {examData.map((entry) => (
-                  <Cell key={entry.id} fill={entry.color} />
-                ))}
-              </Bar>
-            </BarChart>
-          </ResponsiveContainer>
-        ) : metric === "time" ? (
-          <ResponsiveContainer width="100%" height="100%">
-            <PieChart>
-              <Pie
-                data={
-                  pieData.length
-                    ? pieData
-                    : [
-                        {
-                          name: "Sem registros",
-                          value: 1,
-                          color: "var(--chart-empty)",
-                        },
-                      ]
-                }
-                dataKey="value"
-                nameKey="name"
-                outerRadius="90%"
-                stroke="none"
+      {total > 0 ? (
+        <div className={styles.chart}>
+          {metric === "exams" ? (
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart
+                data={examData}
+                margin={{ top: 10, right: 8, bottom: 4, left: 0 }}
               >
-                {(pieData.length
-                  ? pieData
-                  : [{ id: "empty", color: "var(--chart-empty)" }]
-                ).map((entry) => (
-                  <Cell key={entry.id} fill={entry.color} />
-                ))}
-              </Pie>
-              {pieData.length > 0 && (
+                <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                <XAxis dataKey="name" tick={{ fontSize: 10 }} />
+                <YAxis
+                  domain={[0, 100]}
+                  tick={{ fontSize: 9 }}
+                  tickFormatter={(value) => `${value}%`}
+                  width={34}
+                />
                 <Tooltip
-                  formatter={(value, name) => [
-                    `${Math.round(Number(value))} min`,
-                    name,
-                  ]}
+                  content={({ active, payload, label }) => {
+                    if (!active || !payload?.length) return null;
+                    const exam = payload[0]
+                      .payload as (typeof examData)[number];
+                    return (
+                      <div className={styles.chartTooltip}>
+                        <strong>{exam.title || label}</strong>
+                        <span>{exam.questions} questões feitas</span>
+                        <span>{exam.correct} acertadas</span>
+                        <span>{exam.incorrect} erradas</span>
+                        <span>{exam.value}% de aproveitamento</span>
+                      </div>
+                    );
+                  }}
                 />
-              )}
-            </PieChart>
-          </ResponsiveContainer>
-        ) : (
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart
-              data={chartData.rows}
-              margin={{ top: 10, right: 8, bottom: 4, left: 0 }}
-            >
-              <CartesianGrid strokeDasharray="3 3" vertical={false} />
-              <XAxis
-                dataKey="name"
-                tick={{ fontSize: 9 }}
-                interval={
-                  period === "day"
-                    ? 2
-                    : period === "week" || period === "month"
-                      ? 1
-                      : 0
-                }
-              />
-              <YAxis
-                tick={{ fontSize: 9 }}
-                tickFormatter={(value) => String(value)}
-                width={36}
-              />
-              <Tooltip
-                content={({ active, payload, label }) => {
-                  if (!active || !payload?.length) return null;
-                  const stats = payload.reduce(
-                    (totalStats, entry) => {
-                      const row =
-                        entry.payload as (typeof chartData.rows)[number];
-                      const seriesId = String(entry.dataKey || "");
-                      const seriesStats = row.questionStatsBySeries[seriesId];
-                      if (!seriesStats) return totalStats;
-                      return {
-                        attempted: totalStats.attempted + seriesStats.attempted,
-                        correct: totalStats.correct + seriesStats.correct,
-                        incorrect: totalStats.incorrect + seriesStats.incorrect,
-                      };
-                    },
-                    { attempted: 0, correct: 0, incorrect: 0 },
-                  );
-                  return (
-                    <div className={styles.chartTooltip}>
-                      <strong>{label}</strong>
-                      <span>{stats.attempted} questões feitas</span>
-                      <span>{stats.correct} acertadas</span>
-                      <span>{stats.incorrect} erradas</span>
-                    </div>
-                  );
-                }}
-              />
-              {chartData.series.map((item) => (
                 <Bar
-                  key={item.id}
-                  dataKey={item.id}
-                  name={item.name}
-                  stackId="study"
-                  fill={item.color}
-                  maxBarSize={28}
+                  dataKey="value"
+                  name="Aproveitamento"
+                  radius={[4, 4, 0, 0]}
+                >
+                  {examData.map((entry) => (
+                    <Cell key={entry.id} fill={entry.color} />
+                  ))}
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          ) : metric === "time" ? (
+            <ResponsiveContainer width="100%" height="100%">
+              <PieChart>
+                <Pie
+                  data={pieData}
+                  dataKey="value"
+                  nameKey="name"
+                  outerRadius="90%"
+                  stroke="none"
+                >
+                  {pieData.map((entry) => (
+                    <Cell key={entry.id} fill={entry.color} />
+                  ))}
+                </Pie>
+                {pieData.length > 0 && (
+                  <Tooltip
+                    formatter={(value, name) => [
+                      `${Math.round(Number(value))} min`,
+                      name,
+                    ]}
+                  />
+                )}
+              </PieChart>
+            </ResponsiveContainer>
+          ) : (
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart
+                data={chartData.rows}
+                margin={{ top: 10, right: 8, bottom: 4, left: 0 }}
+              >
+                <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                <XAxis
+                  dataKey="name"
+                  tick={{ fontSize: 9 }}
+                  interval={
+                    period === "day"
+                      ? 2
+                      : period === "week" || period === "month"
+                        ? 1
+                        : 0
+                  }
                 />
-              ))}
-            </BarChart>
-          </ResponsiveContainer>
-        )}
-        {!total && (
-          <div className={styles.chartCenter}>
-            <span>
-              {metric === "exams"
-                ? 0
-                : metric === "time"
-                  ? `${(total / 3600).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}`
-                  : total}
-              <small>{metric === "time" ? "h" : ""}</small>
-            </span>
-            <small>
-              {metric === "exams"
-                ? "nenhum simulado neste período"
-                : `sem registros · ${periodTitle}`}
-            </small>
-          </div>
-        )}
-      </div>
-      {metric !== "exams" && (
+                <YAxis
+                  tick={{ fontSize: 9 }}
+                  tickFormatter={(value) => String(value)}
+                  width={36}
+                />
+                <Tooltip
+                  content={({ active, payload, label }) => {
+                    if (!active || !payload?.length) return null;
+                    const stats = payload.reduce(
+                      (totalStats, entry) => {
+                        const row =
+                          entry.payload as (typeof chartData.rows)[number];
+                        const seriesId = String(entry.dataKey || "");
+                        const seriesStats = row.questionStatsBySeries[seriesId];
+                        if (!seriesStats) return totalStats;
+                        return {
+                          attempted:
+                            totalStats.attempted + seriesStats.attempted,
+                          correct: totalStats.correct + seriesStats.correct,
+                          incorrect:
+                            totalStats.incorrect + seriesStats.incorrect,
+                        };
+                      },
+                      { attempted: 0, correct: 0, incorrect: 0 },
+                    );
+                    return (
+                      <div className={styles.chartTooltip}>
+                        <strong>{label}</strong>
+                        <span>{stats.attempted} questões feitas</span>
+                        <span>{stats.correct} acertadas</span>
+                        <span>{stats.incorrect} erradas</span>
+                      </div>
+                    );
+                  }}
+                />
+                {chartData.series.map((item) => (
+                  <Bar
+                    key={item.id}
+                    dataKey={item.id}
+                    name={item.name}
+                    stackId="study"
+                    fill={item.color}
+                    maxBarSize={28}
+                  />
+                ))}
+              </BarChart>
+            </ResponsiveContainer>
+          )}
+        </div>
+      ) : (
+        <div id="study-chart-empty" className={styles.chartEmpty}>
+          <strong>Seu progresso começa com um estudo</strong>
+          <p>
+            {metric === "exams"
+              ? "Registre um simulado na seção abaixo para comparar seus resultados."
+              : "Não há registros neste período. Inicie um estudo ou ajuste o período."}
+          </p>
+          {onStudy && metric !== "exams" && (
+            <GlassButton id="study-chart-start" onClick={onStudy}>
+              Iniciar estudo
+            </GlassButton>
+          )}
+          <a href="#/planejamento">Planejar uma atividade</a>
+        </div>
+      )}
+
+      {metric !== "exams" && total > 0 && (
         <div className={styles.chartLegend} aria-label="Séries do gráfico">
           {(metric === "time" ? pieData : chartData.series).map((item) => (
             <div key={item.id}>
               <i style={{ background: item.color }} />
               <span>{item.name}</span>
+              <strong>
+                {metric === "time"
+                  ? `${Math.round(pieData.find((row) => row.id === item.id)?.value ?? 0)} min`
+                  : `${Math.round(chartData.rows.reduce((sum, row) => sum + Number(row[item.id] || 0), 0))} questões`}
+              </strong>
             </div>
           ))}
         </div>

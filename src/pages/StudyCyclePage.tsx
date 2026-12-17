@@ -62,7 +62,11 @@ export default function StudyCyclePage({
                 {formatDuration(row.seconds)} / {row.minutes} min
               </span>
             </div>
-            <progress max={row.minutes * 60} value={row.seconds} />
+            <progress
+              aria-label={`Progresso da etapa ${index + 1}`}
+              max={row.minutes * 60}
+              value={row.seconds}
+            />
             <GlassButton
               id={`cycle-progress-study-${row.id}`}
               onClick={() => onStudy(row.subjectId)}
@@ -71,15 +75,15 @@ export default function StudyCyclePage({
             </GlassButton>
           </article>
         ))}
-        <GlassButton id="cycle-restart" onClick={restartCycle}>
+        <GlassButton id="cycle-restart" variant="danger" onClick={restartCycle}>
           Reiniciar progresso
         </GlassButton>
         <p className="form-hint">
-          O progresso considera estudos conclu?dos desde a ?ltima configura??o
-          do ciclo. Reiniciar preserva seu hist?rico.
+          O progresso considera estudos concluídos desde a última configuração
+          do ciclo. Reiniciar preserva seu histórico.
         </p>
       </section>
-      <h2 className={styles.sectionTitle}>Configurar sequ?ncia</h2>
+      <h2 className={styles.sectionTitle}>Configurar sequência</h2>
       <form
         id="study-cycle-form"
         className="form-stack"

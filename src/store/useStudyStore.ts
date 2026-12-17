@@ -16,6 +16,7 @@ import type {
   StudyCycleItem,
   StudyPost,
   StudyPlan,
+  DailyQuestionRecord,
 } from "../types";
 import { dateKey, elapsedSeconds } from "../lib/time";
 import { defaultShortcuts } from "../lib/shortcuts";
@@ -34,10 +35,19 @@ interface StudyState {
   studyPosts: StudyPost[];
   saveStudyPost: (post: StudyPost) => void;
   mockExams: MockExam[];
+  dailyQuestionRecords: DailyQuestionRecord[];
+  addDailyQuestionRecord: (
+    record: Omit<DailyQuestionRecord, "id" | "recordedAt">,
+  ) => boolean;
+  updateDailyQuestionRecord: (
+    id: string,
+    update: Pick<DailyQuestionRecord, "questions" | "correct">,
+  ) => boolean;
+  removeDailyQuestionRecord: (id: string) => void;
   addMockExam: (exam: Omit<MockExam, "id" | "completedAt">) => void;
   updateMockExam: (
     id: string,
-    exam: Pick<MockExam, "title" | "total" | "correct">,
+    exam: Pick<MockExam, "title" | "total" | "correct" | "coverColor">,
   ) => boolean;
   removeMockExam: (id: string) => void;
   shortcuts: StudyShortcut[];
@@ -119,6 +129,55 @@ export const useStudyStore = create<StudyState>()(
         }));
       },
       mockExams: [],
+      dailyQuestionRecords: [],
+      addDailyQuestionRecord: (record) => {
+        const selectedDate = new Date(`${record.date}T00:00:00`);
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        if (
+          !get().subjects.some((subject) => subject.id === record.subjectId) ||
+          !Number.isFinite(selectedDate.getTime()) ||
+          selectedDate > today ||
+          !Number.isSafeInteger(record.questions) ||
+          record.questions < 1 ||
+          !Number.isSafeInteger(record.correct) ||
+          record.correct < 0 ||
+          record.correct > record.questions
+        )
+          return false;
+        set((state) => ({
+          dailyQuestionRecords: [
+            ...state.dailyQuestionRecords,
+            { ...record, id: crypto.randomUUID(), recordedAt: Date.now() },
+          ],
+        }));
+        return true;
+      },
+      updateDailyQuestionRecord: (id, update) => {
+        const record = get().dailyQuestionRecords.find((item) => item.id === id);
+        if (
+          !record ||
+          !Number.isSafeInteger(update.questions) ||
+          update.questions < 1 ||
+          !Number.isSafeInteger(update.correct) ||
+          update.correct < 0 ||
+          update.correct > update.questions
+        )
+          return false;
+        set((state) => ({
+          dailyQuestionRecords: state.dailyQuestionRecords.map((item) =>
+            item.id === id ? { ...item, ...update } : item,
+          ),
+        }));
+        return true;
+      },
+      removeDailyQuestionRecord: (id) => {
+        set((state) => ({
+          dailyQuestionRecords: state.dailyQuestionRecords.filter(
+            (record) => record.id !== id,
+          ),
+        }));
+      },
       addMockExam: (exam) => {
         if (
           !exam.title.trim() ||
@@ -354,7 +413,7 @@ export const useStudyStore = create<StudyState>()(
     }),
     {
       name: "lufano-study-v1",
-      version: 7,
+      version: 8,
       migrate: (persisted, fromVersion) => {
         const state = persisted as StudyState;
         // Upgrade only the untouched starter goal; preserve the user's edits.
@@ -447,6 +506,7 @@ export const useStudyStore = create<StudyState>()(
           studyCycle: state.studyCycle ?? [],
           studyPosts: state.studyPosts ?? [],
           mockExams: state.mockExams ?? [],
+          dailyQuestionRecords: state.dailyQuestionRecords ?? [],
           shortcuts: state.shortcuts ?? defaultShortcuts,
           ...curriculum,
           preferences: {

@@ -1,6 +1,6 @@
 import { createAudioRecorder } from "../../lib/audioRecording";
-import { useEffect, useRef, useState } from "react";
-import { Mic, Pause, Play, Search, Square, Trash2 } from "lucide-react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { ChevronDown, Mic, Pause, Play, Square, Trash2 } from "lucide-react";
 import { db } from "../../lib/db";
 import type { AudioNote } from "../../types";
 import { useStudyStore } from "../../store/useStudyStore";
@@ -52,13 +52,22 @@ function AudioItem({
 export default function AudioPanel() {
   const { subjects } = useStudyStore();
   const [notes, setNotes] = useState<AudioNote[]>([]);
-  const [search, setSearch] = useState("");
-  const [subject, setSubject] = useState(subjects[0]?.id || "");
+  const [savedAudiosOpen, setSavedAudiosOpen] = useState(false);
+  const [audioSubjectFilter, setAudioSubjectFilter] = useState("all");
+  const [pendingAudio, setPendingAudio] = useState<Blob | null>(null);
+  const [pendingSubject, setPendingSubject] = useState(subjects[0]?.id || "");
+  const [savingRecording, setSavingRecording] = useState(false);
   const [state, setState] = useState<"idle" | "recording" | "paused">("idle");
   const [error, setError] = useState("");
   const recorder = useRef<MediaRecorder | null>(null);
   const stream = useRef<MediaStream | null>(null);
   const mounted = useRef(true);
+  const subjectsWithSavedAudio = subjects.filter((item) =>
+    notes.some((note) => note.subjectId === item.id),
+  );
+  const visibleNotes = notes.filter(
+    (note) => audioSubjectFilter === "all" || note.subjectId === audioSubjectFilter,
+  );
   async function refresh() {
     try {
       const result = await db.audioNotes.toArray();
@@ -90,18 +99,15 @@ export default function AudioPanel() {
         if (e.data.size) chunks.push(e.data);
       };
       rec.onstop = () => {
-        media.getTracks().forEach((t) => t.stop());
-        if (!chunks.length) { setError("A gravacao ficou vazia. Verifique seu microfone."); return; }
-        void db.audioNotes
-          .add({
-            id: crypto.randomUUID(),
-            title: `Resumo · ${subjects.find((s) => s.id === subject)?.name || "Estudo"}`,
-            subjectId: subject,
-            date: new Date().toISOString(),
-            blob: new Blob(chunks, { type: rec.mimeType }),
-          })
-          .then(refresh)
-          .catch(() => setError("Não foi possível salvar a gravação."));
+        media.getTracks().forEach((track) => track.stop());
+        if (!chunks.length) {
+          if (mounted.current) setError("A gravação ficou vazia. Verifique seu microfone.");
+          return;
+        }
+        if (mounted.current) {
+          setPendingAudio(new Blob(chunks, { type: rec.mimeType }));
+          setState("idle");
+        }
       };
       rec.start(250);
       setState("recording");
@@ -111,6 +117,28 @@ export default function AudioPanel() {
           ? e.message
           : "Não foi possível acessar o microfone.",
       );
+    }
+  }
+  async function saveRecording(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!pendingAudio || !pendingSubject) return;
+    setSavingRecording(true);
+    setError("");
+    try {
+      await db.audioNotes.add({
+        id: crypto.randomUUID(),
+        title: `Resumo · ${subjects.find((item) => item.id === pendingSubject)?.name || "Estudo"}`,
+        subjectId: pendingSubject,
+        date: new Date().toISOString(),
+        blob: pendingAudio,
+      });
+      setPendingAudio(null);
+      setSavedAudiosOpen(true);
+      await refresh();
+    } catch {
+      setError("Não foi possível salvar a gravação.");
+    } finally {
+      setSavingRecording(false);
     }
   }
   return (
@@ -127,26 +155,13 @@ export default function AudioPanel() {
         </p>
       </header>
       <div className={`form-stack ${styles.audioComposer}`}>
-        <label>
-          Disciplina
-          <select
-            id="audio-subject"
-            disabled={state !== "idle"}
-            value={subject}
-            onChange={(e) => setSubject(e.target.value)}
-          >
-            {subjects.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-          </select>
-        </label>
+
         <div className={styles.recordingControls}>
           {state === "idle" ? (
             <GlassButton
               id="audio-record"
               variant="primary"
+              disabled={!!pendingAudio || savingRecording}
               onClick={() => void record()}
             >
               <Mic size={15} /> Nova gravação
@@ -176,10 +191,9 @@ export default function AudioPanel() {
                 id="audio-stop"
                 onClick={() => {
                   recorder.current?.stop();
-                  setState("idle");
                 }}
               >
-                <Square size={13} /> Salvar
+                <Square size={13} /> Concluir gravação
               </GlassButton>
             </>
           )}
@@ -189,49 +203,89 @@ export default function AudioPanel() {
             {state === "recording" ? "Gravando…" : "Gravação pausada"}
           </p>
         )}
+        {pendingAudio && (
+          <form id="audio-save-form" className={styles.audioSaveForm} onSubmit={saveRecording}>
+            <label>
+              Disciplina do áudio
+              <select
+                id="audio-save-subject"
+                required
+                value={pendingSubject}
+                onChange={(event) => setPendingSubject(event.target.value)}
+              >
+                <option value="" disabled>Selecione uma disciplina</option>
+                {subjects.map((item) => (
+                  <option key={item.id} value={item.id}>{item.name}</option>
+                ))}
+              </select>
+            </label>
+            <div>
+              <GlassButton id="audio-save-recording" type="submit" variant="primary" disabled={savingRecording}>
+                Salvar áudio
+              </GlassButton>
+              <GlassButton id="audio-discard-recording" type="button" disabled={savingRecording} onClick={() => setPendingAudio(null)}>
+                Descartar
+              </GlassButton>
+            </div>
+          </form>
+        )}
         {error && (
           <p className="error-message" role="alert">
             {error}
           </p>
         )}
-        <label className={styles.audioSearch}>
-          <Search size={14} />
-          <input
-            id="audio-search"
-            placeholder="Buscar gravações"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-        </label>
       </div>
-      <div className={styles.audioList} aria-label="Gravações salvas">
-        {notes
-          .filter((n) => n.title.toLowerCase().includes(search.toLowerCase()))
-          .map((note) => (
-            <AudioItem
-              key={note.id}
-              note={note}
-              onDelete={() => void db.audioNotes.delete(note.id).then(refresh)}
-              onRename={refresh}
-            />
-          ))}
-        {!notes.length && (
-          <div className={`empty-state ${styles.audioEmptyState}`}>
-            <Mic size={30} />
-            <strong>O que você aprendeu hoje?</strong>
-            <p>Suas gravações ficam salvas neste dispositivo.</p>
-          </div>
+      <div className={styles.audioLibrary}>
+        <button
+          id="audio-view-saved-toggle"
+          className={styles.audioLibraryToggle}
+          type="button"
+          aria-expanded={savedAudiosOpen}
+          onClick={() => setSavedAudiosOpen((open) => !open)}
+        >
+          <span>{savedAudiosOpen ? "Ocultar" : "Ver todos os"} áudios gravados ({notes.length})</span>
+          <ChevronDown size={15} aria-hidden="true" />
+        </button>
+        {savedAudiosOpen && (
+          <div id="audio-saved-recordings" className={styles.audioList} aria-label="Todos os áudios gravados">
+            {subjectsWithSavedAudio.length > 1 && (
+              <label className={styles.audioFilter}>
+                Disciplina
+                <select
+                  id="audio-discipline-filter"
+                  value={audioSubjectFilter}
+                  onChange={(event) => setAudioSubjectFilter(event.target.value)}
+                >
+                  <option value="all">Todas as disciplinas</option>
+                  {subjectsWithSavedAudio.map((item) => (
+                    <option key={item.id} value={item.id}>{item.name}</option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {visibleNotes.map((note) => (
+              <AudioItem
+                key={note.id}
+                note={note}
+                onDelete={() => void db.audioNotes.delete(note.id).then(refresh)}
+                onRename={refresh}
+              />
+            ))}
+            {!notes.length && (
+              <div className={`empty-state ${styles.audioEmptyState}`}>
+                <Mic size={30} />
+                <strong>O que vocÃª aprendeu hoje?</strong>
+                <p>Suas gravaÃ§Ãµes ficam salvas neste dispositivo.</p>
+              </div>
+            )}
+            {notes.length > 0 && !visibleNotes.length && (
+              <div className={`empty-state ${styles.audioEmptyState}`}>
+                <Mic size={24} />
+                <strong>Nenhum Ã¡udio salvo nesta disciplina</strong>
+                <p>Escolha outra disciplina para ver suas gravaÃ§Ãµes.</p>
+              </div>
+            )}          </div>
         )}
-        {notes.length > 0 &&
-          !notes.some((note) =>
-            note.title.toLowerCase().includes(search.toLowerCase()),
-          ) && (
-            <div className={`empty-state ${styles.audioEmptyState}`}>
-              <Search size={24} />
-              <strong>Nenhuma gravação encontrada</strong>
-              <p>Tente buscar por outro nome.</p>
-            </div>
-          )}
       </div>
     </div>
   );

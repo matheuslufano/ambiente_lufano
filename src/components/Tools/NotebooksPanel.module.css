@@ -216,6 +216,9 @@
   z-index: 1;
   display: flex;
   flex: 1;
+  width: min(100%, 1298px);
+  align-self: center;
+  box-sizing: border-box;
   min-height: 0;
   padding: 8px;
   border: 1px solid #8b6d4a24;
@@ -395,9 +398,12 @@
   z-index: 2;
   display: grid;
   flex: 1;
+  width: 100%;
+  max-width: 1280px;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   min-width: 0;
   min-height: 0;
+  margin-inline: auto;
   overflow: visible;
   border-radius: 6px;
   transform-style: preserve-3d;
@@ -756,6 +762,9 @@
   .notebookPage {
     padding-right: 9px;
     padding-left: 12px;
+  }
+  .notebookSpread {
+    width: 100%;
   }
   .notebookPageSlot:first-child > .notebookPage {
     border-right: 0;

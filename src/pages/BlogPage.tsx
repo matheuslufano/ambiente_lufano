@@ -71,7 +71,7 @@ export default function BlogPage() {
         <div className={styles.blogLayout}>
           <section id="blog-article-list" className={styles.articleFeed}>
             {shown.map((a) => (
-              <article key={a.id}>
+              <article id={`blog-article-${a.id}`} key={a.id}>
                 <span className={styles.articleCategory}>{a.category}</span>
                 <h2>
                   <a href={a.url} target="_blank" rel="noreferrer">
@@ -85,16 +85,18 @@ export default function BlogPage() {
                   target="_blank"
                   rel="noreferrer"
                 >
-                  Ler no Blog do Aprovado <ArrowUpRight size={14} />
+                  Ler no site Aprovado · nova aba <ArrowUpRight size={14} />
                 </a>
               </article>
             ))}
             {!shown.length && (
-              <p className={styles.emptyNotice}>Nenhum artigo encontrado.</p>
+              <p className={styles.emptyNotice}>
+                Nenhum artigo encontrado. Experimente outro termo ou a categoria
+                Todos.
+              </p>
             )}
           </section>
-          <aside id="blog-sidebar" className={styles.filterPanel}>
-            <h2>Encontre uma leitura</h2>
+          <aside id="blog-sidebar" className={styles.blogFilters}>
             <label>
               Buscar artigo
               <div className={styles.searchField}>
@@ -107,7 +109,7 @@ export default function BlogPage() {
                 />
               </div>
             </label>
-            <h2>Categorias</h2>
+
             {["Todos", "Como estudar", "Técnicas de estudos"].map((c) => (
               <button
                 key={c}
@@ -117,7 +119,7 @@ export default function BlogPage() {
                 {c}
               </button>
             ))}
-            <h2>Mais leituras</h2>
+
             <a
               href="https://aprovadoapp.com/blog"
               target="_blank"

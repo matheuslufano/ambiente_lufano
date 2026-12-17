@@ -248,9 +248,15 @@ export default function ActivitiesPage({ onStudy }: { onStudy: () => void }) {
               </table>
             </div>
             {!records.length && (
-              <p className={styles.emptyNotice}>
-                Nenhuma atividade para este período.
-              </p>
+              <div className={styles.emptyNotice}>
+                <p>
+                  Nenhuma atividade para este período. Ajuste os filtros ou
+                  registre seu primeiro estudo.
+                </p>
+                <GlassButton id="activities-empty-start" onClick={onStudy}>
+                  Cadastrar nova atividade
+                </GlassButton>
+              </div>
             )}
           </div>
         </div>

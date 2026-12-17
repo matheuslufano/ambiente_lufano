@@ -233,8 +233,12 @@ function NotebookEditor({
 
 export default function NotebooksPanel({
   onClose = () => {},
+  initialSubjectId,
+  initialDestination,
 }: {
   onClose?: () => void;
+  initialSubjectId?: string;
+  initialDestination?: "records" | "notes";
 }) {
   const {
     subjects,
@@ -252,9 +256,15 @@ export default function NotebooksPanel({
   const [draftName, setDraftName] = useState("");
   const [draftColor, setDraftColor] = useState("#718b65");
   const reduceMotion = useReducedMotion();
-  const [selected, setSelected] = useState<string | null>(null);
-  const [pageIndex, setPageIndex] = useState(0);
-  const [activePageIndex, setActivePageIndex] = useState<number | null>(null);
+  const initialPageIndex =
+    initialDestination === "records" ? 1 : initialDestination === "notes" ? 2 : 0;
+  const [selected, setSelected] = useState<string | null>(
+    initialSubjectId ?? null,
+  );
+  const [pageIndex, setPageIndex] = useState(initialPageIndex);
+  const [activePageIndex, setActivePageIndex] = useState<number | null>(
+    initialDestination ? initialPageIndex : null,
+  );
   const [turnDirection, setTurnDirection] = useState<"next" | "previous">(
     "next",
   );

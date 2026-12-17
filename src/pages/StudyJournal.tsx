@@ -109,7 +109,21 @@ export default function StudyJournal() {
       {!studyPosts.length && !editing && (
         <div className="empty-state">
           <h2>Uma página para o que você aprende.</h2>
-          <p>Crie seu primeiro texto. Nenhum artigo fictício foi adicionado.</p>
+          <p>Guarde um resumo, uma ideia ou o que aprendeu hoje.</p>
+          <GlassButton
+            id="journal-first-post"
+            variant="primary"
+            onClick={() =>
+              setEditing({
+                id: crypto.randomUUID(),
+                title: "",
+                body: "",
+                updatedAt: Date.now(),
+              })
+            }
+          >
+            <Plus size={15} /> Criar primeiro texto
+          </GlassButton>
         </div>
       )}
     </section>

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   defaultLevelGoals,
   getProfileMetrics,
+  getProfileLevelProgress,
   getUnlockedProfileFrames,
   profileFrameTiers,
 } from "./profileFrames";
@@ -32,10 +33,9 @@ describe("profile frame milestones", () => {
         defaultLevelGoals,
       ),
     ).toEqual(profileFrameTiers.map((frame) => frame.id));
-    expect(profileFrameTiers.map((frame) => frame.level)).toEqual([
-      1, 30, 50, 75, 100, 125, 150, 175, 200, 225, 250, 275, 300, 325, 350, 375,
-      400, 425, 450, 475, 500,
-    ]);
+    expect(profileFrameTiers.map((frame) => frame.level)).toEqual(
+      Array.from({ length: 21 }, (_, index) => index + 1),
+    );
   });
 
   it("includes mock exam questions in profile totals and unlock goals", () => {
@@ -62,21 +62,70 @@ describe("profile frame milestones", () => {
           completedAt: 1,
         },
       ],
+      [
+        {
+          id: "daily-1",
+          subjectId: "portugues",
+          date: "2026-11-11",
+          questions: 10,
+          correct: 8,
+          recordedAt: 1,
+        },
+      ],
     );
 
     expect(metrics).toMatchObject({
-      questions: 75,
-      correct: 60,
-      incorrect: 15,
+      questions: 85,
+      correct: 68,
+      incorrect: 17,
       studyHours: 1,
       exams: 1,
     });
     expect(
       getUnlockedProfileFrames(metrics, {
-        questions: 75,
+        questions: 85,
         studyHours: 1,
         exams: 1,
       }),
     ).toEqual(["level-1", "level-30"]);
+  });
+});
+
+describe("study level progression", () => {
+  it("uses the least completed goal and targets the next cumulative milestone", () => {
+    expect(
+      getProfileLevelProgress(
+        { questions: 350, studyHours: 20, exams: 5 },
+        defaultLevelGoals,
+      ),
+    ).toEqual({
+      level: 3,
+      nextGoals: { questions: 300, studyHours: 30, exams: 6 },
+      unlockedFrames: ["level-1", "level-30", "level-50"],
+    });
+  });
+  it("recalculates progression for custom goals", () => {
+    expect(
+      getProfileLevelProgress(
+        { questions: 100, studyHours: 10, exams: 2 },
+        { questions: 50, studyHours: 5, exams: 1 },
+      ).level,
+    ).toBe(3);
+  });
+  it("does not unlock everything for invalid saved goals", () => {
+    expect(
+      getProfileLevelProgress(
+        { questions: 0, studyHours: 0, exams: 0 },
+        { questions: 0, studyHours: NaN, exams: -1 },
+      ).level,
+    ).toBe(1);
+  });
+  it("continues levels after the last available frame", () => {
+    const progress = getProfileLevelProgress(
+      { questions: 2500, studyHours: 250, exams: 50 },
+      defaultLevelGoals,
+    );
+    expect(progress.level).toBe(26);
+    expect(progress.unlockedFrames).toHaveLength(21);
   });
 });

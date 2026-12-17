@@ -5,17 +5,13 @@ import {
   House,
   NotebookPen,
   Repeat2,
-  LogIn,
   LogOut,
-  UserPlus,
+  Layers3,
 } from "lucide-react";
 import { appRoutes } from "../../lib/appRoutes";
 import type { AppPage } from "../../lib/appRoutes";
 import styles from "./WorkspaceHeader.module.css";
-import AccountAccess, {
-  useAccountSession,
-  type AccountMode,
-} from "../Account/AccountAccess";
+import { useAccountSession } from "../Account/AccountAccess";
 import { supabase } from "../../lib/supabase";
 import { useState } from "react";
 const icons = {
@@ -28,32 +24,25 @@ const icons = {
 };
 export default function WorkspaceHeader({
   page,
-  studying,
-  onStudyControls,
 }: {
   page: AppPage | "not-found";
-  studying: boolean;
-  onStudyControls: () => void;
 }) {
   const { session, loading } = useAccountSession();
-  const [accountOpen, setAccountOpen] = useState(false);
-  const [accountMode, setAccountMode] = useState<AccountMode>("login");
   const [accountMessage, setAccountMessage] = useState("");
   return (
     <header
       id="workspace-header"
       className={styles.header}
-      data-studying={studying}
     >
-      {studying && page !== "home" && (
-        <button
-          id="workspace-open-active-study"
-          className={styles.sessionShortcut}
-          onClick={onStudyControls}
-        >
-          Sessão de estudo em andamento · abrir controles
-        </button>
-      )}
+      <a
+        id="workspace-brand"
+        className={styles.brand}
+        href="#/"
+        aria-label="Espaço de Estudo Lufano, início"
+      >
+        <Layers3 size={34} strokeWidth={2} aria-hidden="true" />
+        <span>Espaço de Estudo Lufano</span>
+      </a>
       <nav
         id="workspace-main-navigation"
         aria-label="Navegação principal"
@@ -75,7 +64,7 @@ export default function WorkspaceHeader({
         })}
       </nav>
       <div id="workspace-account-actions" className={styles.accountActions}>
-        {session ? (
+        {session && (
           <>
             <span
               className={styles.accountEmail}
@@ -99,48 +88,12 @@ export default function WorkspaceHeader({
               <span>Sair</span>
             </button>
           </>
-        ) : (
-          <>
-            <button
-              id="workspace-login"
-              type="button"
-              disabled={loading}
-              onClick={() => {
-                setAccountMode("login");
-                setAccountOpen(true);
-              }}
-            >
-              <LogIn size={15} />
-              <span>Entrar</span>
-            </button>
-            <button
-              id="workspace-sign-up"
-              className={styles.accountPrimary}
-              type="button"
-              disabled={loading}
-              onClick={() => {
-                setAccountMode("signup");
-                setAccountOpen(true);
-              }}
-            >
-              <UserPlus size={15} />
-              <span>Criar conta</span>
-            </button>
-          </>
         )}
       </div>
       {accountMessage && (
         <span className={styles.accountStatus} role="status">
           {accountMessage}
         </span>
-      )}
-      {accountOpen && (
-        <AccountAccess
-          open={accountOpen}
-          mode={accountMode}
-          onModeChange={setAccountMode}
-          onClose={() => setAccountOpen(false)}
-        />
       )}
     </header>
   );

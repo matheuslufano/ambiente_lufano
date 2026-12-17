@@ -33,7 +33,7 @@ O esquema PostgreSQL fica versionado em `migrations/`. A migração inicial repr
 
 RLS é habilitado nas tabelas expostas. Cada linha exige `auth.uid() = user_id` (ou `id` em `profiles`); chaves estrangeiras compostas impedem associar registros a matérias de outra conta. Arquivos usam bucket privado e pastas iniciadas pelo UUID do usuário.
 
-A aplicação já oferece cadastro e login Supabase, mas os registros do Zustand/localStorage, imagens e áudio ainda não são enviados ou sincronizados pelo cliente. O esquema está pronto para hospedar os registros; aplicar a migração sozinho não migra nem sincroniza dados existentes. Use Backup dos dados de estudo para exportar antes de mudanças na máquina. O PET e os arquivos binários permanecem em IndexedDB até uma integração de armazenamento e sincronização ser construída.
+A aplicação já oferece cadastro e login Supabase. O avatar é sincronizado pelo bucket privado `study-files` e as telas abertas recebem atualizações em tempo real; estudos, fundos, brasões, áudio e PET permanecem locais. A migração precisa ter criado o bucket e as políticas RLS antes de usar a sincronização do avatar. Fotos antigas salvas no IndexedDB são enviadas ao entrar quando ainda não existe avatar na conta.
 
 Esta migração substitui o rascunho anterior, que estava documentado como não aplicado. Se você já a executou manualmente ou o projeto remoto contém tabelas, faça backup e compare o esquema/histórico antes de aplicar; não apague tabelas para resolver divergências.
 

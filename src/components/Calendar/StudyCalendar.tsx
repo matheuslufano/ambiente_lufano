@@ -6,8 +6,9 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock3,
+  BookOpen,
+  Mic,
   Plus,
-  Sun,
   Trash2,
 } from "lucide-react";
 import { useStudyStore } from "../../store/useStudyStore";
@@ -23,7 +24,12 @@ import styles from "./StudyCalendar.module.css";
 import { db } from "../../lib/db";
 import type { AudioNote, StudySession } from "../../types";
 type CalendarView = "week" | "month" | "year";
-export default function StudyCalendar() {
+type NotebookDestination = "records" | "notes";
+export default function StudyCalendar({
+  onOpenNotebook,
+}: {
+  onOpenNotebook?: (subjectId: string, destination: NotebookDestination) => void;
+}) {
   const {
     subjects,
     sessions,
@@ -86,7 +92,9 @@ export default function StudyCalendar() {
             <span>Anterior</span>
           </GlassButton>
           <h1 id="calendar-period-heading">
-            {view === "year" ? cursor.getFullYear() : period}
+            {view === "year"
+              ? cursor.getFullYear()
+              : `${period.charAt(0).toLocaleUpperCase("pt-BR")}${period.slice(1)}`}
           </h1>
           <GlassButton
             id="calendar-next"
@@ -97,16 +105,29 @@ export default function StudyCalendar() {
             <ChevronRight size={14} />
           </GlassButton>
         </div>
-        <GlassSegmentedControl
-          id="calendar-view"
-          value={view}
-          onChange={setView}
-          options={[
-            { value: "week", label: "Semana" },
-            { value: "month", label: "Mês" },
-            { value: "year", label: "Ano" },
-          ]}
-        />
+        <div id="calendar-view-controls" className={styles.viewControls}>
+          <GlassSegmentedControl
+            id="calendar-view"
+            value={view}
+            onChange={setView}
+            options={[
+              { value: "week", label: "Semana" },
+              { value: "month", label: "Mês" },
+              { value: "year", label: "Ano" },
+            ]}
+          />
+          <GlassIconButton
+            id="calendar-add-activity"
+            aria-label="Planejar uma atividade"
+            title="Planejar uma atividade"
+            onClick={() => {
+              setSelected(today);
+              setAdding(true);
+            }}
+          >
+            <Plus size={18} />
+          </GlassIconButton>
+        </div>
       </div>
       {view === "year" ? (
         <div className={styles.yearGrid}>
@@ -157,6 +178,13 @@ export default function StudyCalendar() {
               const key = dateKey(date);
               const daySessions = sessions.filter((s) => s.date === key);
               const dayActivities = activities.filter((a) => a.date === key);
+              const daySessionNotes = daySessions.filter((s) => s.summary.trim());
+              const dayAudioNotes = sessionAudioNotes.filter(
+                (note) =>
+                  dateKey(new Date(note.sessionStartedAt ?? note.date)) === key,
+              );
+              const noteSubjectIds = [...new Set(daySessionNotes.map((s) => s.subjectId))];
+              const audioSubjectIds = [...new Set(dayAudioNotes.map((note) => note.subjectId))];
               const duration = daySessions.reduce((a, s) => a + s.duration, 0);
               const ratio = duration / (preferences.dailyHours * 3600);
               return (
@@ -229,6 +257,40 @@ export default function StudyCalendar() {
                         {Math.floor(duration / 60) % 60}min
                       </span>
                     )}
+                    {(noteSubjectIds.length > 0 || audioSubjectIds.length > 0) && (
+                      <div className={styles.dayRecordLinks}>
+                        {audioSubjectIds.map((subjectId) => (
+                          <button
+                            key={`audio-${subjectId}`}
+                            id={`calendar-audio-records-${key}-${subjectId}`}
+                            type="button"
+                            aria-label={`Abrir gravações de ${subjects.find((subject) => subject.id === subjectId)?.name || "matéria"} em ${date.toLocaleDateString("pt-BR")}`}
+                            title="Abrir gravações do dia"
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              onOpenNotebook?.(subjectId, "records");
+                            }}
+                          >
+                            <Mic size={13} aria-hidden="true" />
+                          </button>
+                        ))}
+                        {noteSubjectIds.map((subjectId) => (
+                          <button
+                            key={`notes-${subjectId}`}
+                            id={`calendar-notebook-notes-${key}-${subjectId}`}
+                            type="button"
+                            aria-label={`Abrir caderno de ${subjects.find((subject) => subject.id === subjectId)?.name || "matéria"}`}
+                            title="Abrir caderno"
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              onOpenNotebook?.(subjectId, "notes");
+                            }}
+                          >
+                            <BookOpen size={13} aria-hidden="true" />
+                          </button>
+                        ))}
+                      </div>
+                    )}
                     {dayActivities.length > 2 && (
                       <span className={styles.more}>
                         +{dayActivities.length - 2} atividades
@@ -259,32 +321,6 @@ export default function StudyCalendar() {
         <button id="calendar-today" onClick={() => setCursor(new Date())}>
           Hoje
         </button>
-      </div>
-      <div className={styles.todayStrip}>
-        <div className={styles.sunIcon}>
-          <Sun size={19} />
-        </div>
-        <div>
-          <strong>
-            {sessions.some((s) => s.date === today)
-              ? "Cada minuto conta. Você está evoluindo."
-              : "Seu próximo passo começa agora."}
-          </strong>
-          <span>
-            {activities.filter((a) => a.date === today).length} atividades
-            planejadas para hoje
-          </span>
-        </div>
-        <GlassIconButton
-          id="calendar-add-activity"
-          aria-label="Planejar uma atividade"
-          onClick={() => {
-            setSelected(today);
-            setAdding(true);
-          }}
-        >
-          <Plus size={18} />
-        </GlassIconButton>
       </div>
       <GlassModal
         id="calendar-day-modal"

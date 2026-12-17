@@ -1,11 +1,6 @@
+import { useProfileName } from "../../hooks/useProfileName";
 import { lazy, Suspense, useEffect, useState } from "react";
-import {
-  X,
-  ChartNoAxesCombined,
-  ChartBar,
-  ChartPie,
-  ArrowUpDown,
-} from "lucide-react";
+import { X } from "lucide-react";
 import { useStudyStore } from "../../store/useStudyStore";
 import { useStudyRewards } from "../../hooks/useStudyRewards";
 import type { Tool } from "../Dock/StudyDock";
@@ -18,12 +13,14 @@ import {
 import ProfileSummary, { type ProfileMetric } from "./ProfileSummary";
 import StudyPerformance from "./StudyPerformance";
 import StudyHistory from "./StudyHistory";
+import DailyQuestionScreen from "./DailyQuestionScreen";
 import styles from "./PerformancePanel.module.css";
 import contentStyles from "./SidebarContent.module.css";
 import type { LevelGoals, ProfileFrame } from "../../types";
 import {
   defaultLevelGoals,
   getProfileMetrics,
+  getProfileLevelProgress,
   getUnlockedProfileFrames,
   profileFrameTiers,
 } from "../../lib/profileFrames";
@@ -35,22 +32,30 @@ const tools = {
   flashcards: lazy(() => import("../Tools/FlashcardsPanel")),
   settings: lazy(() => import("../Tools/SettingsPanel")),
 };
-type Tab = "time" | "timeline" | "performance" | "subjects";
 export default function PerformancePanel({
   onSettings,
   tool,
   onCloseTool,
   onStudy,
+  onOpenNotebook,
 }: {
   onSettings: () => void;
   tool: Tool;
   onCloseTool: () => void;
   onStudy: () => void;
+  onOpenNotebook: (subjectId: string, destination: "records" | "notes") => void;
 }) {
-  const { subjects, preferences, sessions, mockExams, setPreferences } =
+  const {
+    preferences,
+    sessions,
+    mockExams,
+    dailyQuestionRecords,
+    setPreferences,
+  } =
     useStudyStore();
-  const [tab, setTab] = useState<Tab>("time");
-  const [selectedMetric, setSelectedMetric] = useState<ProfileMetric>("time");
+  const profileName = useProfileName();
+  const [selectedMetric, setSelectedMetric] =
+    useState<ProfileMetric>("questions");
   const [levelOpen, setLevelOpen] = useState(false);
   const [draftGoals, setDraftGoals] = useState({
     questions: String(defaultLevelGoals.questions),
@@ -60,17 +65,20 @@ export default function PerformancePanel({
   const [draftFrame, setDraftFrame] = useState<ProfileFrame>(
     profileFrameTiers[0].id,
   );
-  const metrics = getProfileMetrics(sessions, mockExams);
+  const metrics = getProfileMetrics(sessions, mockExams, dailyQuestionRecords);
   const goalNumbers: LevelGoals = {
     questions: Math.max(1, Number(draftGoals.questions) || 1),
     studyHours: Math.max(1, Number(draftGoals.studyHours) || 1),
     exams: Math.max(1, Number(draftGoals.exams) || 1),
   };
-  const unlockedFrames = getUnlockedProfileFrames(metrics, goalNumbers);
+  const { level, nextGoals, unlockedFrames } = getProfileLevelProgress(
+    metrics,
+    goalNumbers,
+  );
+  const effectiveFrame = unlockedFrames.includes(draftFrame)
+    ? draftFrame
+    : (unlockedFrames.at(-1) ?? profileFrameTiers[0].id);
   const petOpen = tool === "pet";
-  const [petVisited, setPetVisited] = useState(false);
-  const [subject, setSubject] = useState("");
-  const [chartsMounted, setChartsMounted] = useState(true);
   const [visited, setVisited] = useState<(keyof typeof tools)[]>([]);
   const rewardError = useStudyRewards();
   useEffect(() => {
@@ -91,14 +99,10 @@ export default function PerformancePanel({
   }, [levelOpen, preferences.levelGoals, preferences.profileFrame]);
   function selectMetric(metric: ProfileMetric) {
     setSelectedMetric(metric);
-    setTab(metric === "time" ? "time" : "performance");
-    setChartsMounted(true);
     onCloseTool();
   }
   useEffect(() => {
-    if (tool === "pet") {
-      setPetVisited(true);
-    } else if (tool) {
+    if (tool && tool !== "pet") {
       setVisited((current) =>
         current.includes(tool) ? current : [...current, tool],
       );
@@ -114,44 +118,9 @@ export default function PerformancePanel({
           onSettings={onSettings}
           selectedMetric={selectedMetric}
           onMetricChange={selectMetric}
-          onOpenLevels={() => setLevelOpen(true)}
         />
       </div>
-      <nav
-        id="sidebar-content-tabs"
-        className={contentStyles.tabs}
-        aria-label="Conteúdo do painel"
-        hidden={petOpen || !!tool}
-      >
-        {(
-          [
-            {
-              id: "performance",
-              label: "Desempenho",
-              icon: ChartNoAxesCombined,
-            },
-            { id: "timeline", label: "Linha do tempo", icon: ChartBar },
-            { id: "time", label: "Tempo de estudo", icon: ChartPie },
-            { id: "subjects", label: "Tipo de estudo", icon: ArrowUpDown },
-          ] as const
-        ).map((item) => (
-          <button
-            key={item.id}
-            id={`sidebar-tab-${item.id}`}
-            aria-pressed={!tool && !petOpen && tab === item.id}
-            onClick={() => {
-              setTab(item.id);
-              if (item.id === "time") setSelectedMetric("time");
-              if (item.id === "performance") setSelectedMetric("questions");
-              if (item.id === "time" || item.id === "performance")
-                setChartsMounted(true);
-              onCloseTool();
-            }}
-          >
-            <item.icon size={10} /> {item.label}
-          </button>
-        ))}
-      </nav>
+
       <div
         data-tool={tool || undefined}
         id="sidebar-white-content"
@@ -178,74 +147,78 @@ export default function PerformancePanel({
             </p>
           }
         >
-          <div hidden={!petOpen}>
-            {petVisited && (
+          {petOpen && (
+            <div id="pet-screen-viewport" className={contentStyles.petViewport}>
               <PetGame onStudy={onStudy} rewardError={rewardError} />
-            )}
-          </div>
+            </div>
+          )}
           <div
-            hidden={
-              petOpen || !!tool || (tab !== "time" && tab !== "performance")
-            }
+            hidden={petOpen || !!tool}
           >
-            {chartsMounted && (
-              <StudyPerformance
-                subjectId={subject}
-                mode={tab === "performance" ? "performance" : "time"}
-                activeMetric={tab === "performance" ? selectedMetric : "time"}
-              />
-            )}
-            {tab === "performance" && selectedMetric === "exams" && (
+            {selectedMetric === "questions" ? (
+                <DailyQuestionScreen />
+              ) : selectedMetric === "level" ? (
+                <section
+                  id="profile-level-screen"
+                  className={styles.levelScreen}
+                  aria-labelledby="profile-level-screen-title"
+                >
+                  <header className={styles.metricScreenHeading}>
+                    <div>
+                      <span>NÍVEL {level}</span>
+                      <h2 id="profile-level-screen-title">
+                        Sua próxima conquista
+                      </h2>
+                    </div>
+                    <strong>Nv. {level + 1}</strong>
+                  </header>
+                  <p>
+                    Complete as três metas para liberar o próximo nível e novas
+                    molduras.
+                  </p>
+                  <div className={styles.levelScreenGoals}>
+                    <label>
+                      <span>Questões</span>
+                      <strong>
+                        {metrics.questions.toLocaleString("pt-BR")} / {nextGoals.questions.toLocaleString("pt-BR")}
+                      </strong>
+                      <progress max={nextGoals.questions} value={Math.min(metrics.questions, nextGoals.questions)} />
+                    </label>
+                    <label>
+                      <span>Horas estudadas</span>
+                      <strong>
+                        {metrics.studyHours.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} / {nextGoals.studyHours} h
+                      </strong>
+                      <progress max={nextGoals.studyHours} value={Math.min(metrics.studyHours, nextGoals.studyHours)} />
+                    </label>
+                    <label>
+                      <span>Simulados concluídos</span>
+                      <strong>{metrics.exams} / {nextGoals.exams}</strong>
+                      <progress max={nextGoals.exams} value={Math.min(metrics.exams, nextGoals.exams)} />
+                    </label>
+                  </div>
+                  <GlassButton
+                    id="profile-level-open-settings"
+                    type="button"
+                    onClick={() => setLevelOpen(true)}
+                  >
+                    Ajustar metas e moldura
+                  </GlassButton>
+                </section>
+              ) : (
+                <StudyPerformance
+                  onStudy={onStudy}
+                  mode={selectedMetric === "time" ? "time" : "performance"}
+                  activeMetric={selectedMetric}
+                />
+              )}
+            {selectedMetric === "exams" && (
               <StudyHistory exams />
             )}
+            {selectedMetric === "time" && (
+              <StudyHistory onOpenNotebook={onOpenNotebook} />
+            )}
           </div>
-          {!petOpen && !tool && tab === "timeline" && (
-            <StudyHistory subjectId={subject} />
-          )}
-          {!petOpen && !tool && tab === "subjects" && (
-            <>
-              <label className={contentStyles.selector}>
-                <span className="sr-only">Filtrar gráficos por matéria</span>
-                <select
-                  id="sidebar-subject-filter"
-                  value={subject}
-                  onChange={(e) => setSubject(e.target.value)}
-                >
-                  <option value="">Todas as matérias</option>
-                  {subjects.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <section
-                id="sidebar-subject-overview"
-                className={contentStyles.subjectList}
-              >
-                <StudyPerformance
-                  subjectId={subject}
-                  mode="time"
-                  initialGrouping="topics"
-                />
-                {subjects
-                  .filter((s) => !subject || s.id === subject)
-                  .map((s) => (
-                    <article key={s.id}>
-                      <strong>{s.name}</strong>
-                      <p>
-                        {s.topics.length} tópicos · meta {s.targetHours}h /{" "}
-                        {s.targetQuestions}Q
-                      </p>
-                      <p>
-                        {s.topics.slice(0, 3).join(" · ") ||
-                          "Cadastre o conteúdo do edital no objetivo."}
-                      </p>
-                    </article>
-                  ))}
-              </section>
-            </>
-          )}
           {visited.map((id) => {
             const Component = tools[id];
             return (
@@ -281,11 +254,11 @@ export default function PerformancePanel({
       <GlassModal
         id="profile-level-modal"
         title="Nível e molduras"
-        description="Defina suas metas. Cada moldura é liberada ao atingir todas as metas do nível."
         open={levelOpen}
         onClose={() => setLevelOpen(false)}
       >
         <form
+          id="profile-level-form"
           className={styles.levelDialog}
           onSubmit={(event) => {
             event.preventDefault();
@@ -309,14 +282,9 @@ export default function PerformancePanel({
             setLevelOpen(false);
           }}
         >
-          <a
-            className={styles.profileFrameSource}
-            href="https://wiki.leagueoflegends.com/en-us/Category:Summoner_icon_borders"
-            target="_blank"
-            rel="noreferrer"
-          >
-            Bordas de invocador · imagens Riot Games
-          </a>
+          <p className="form-hint" role="status">
+            Molduras de perfil são desbloqueadas ao atingir as metas de estudo.
+          </p>
           <div className={styles.levelGoalGrid}>
             <label>
               Meta de questões
@@ -371,37 +339,48 @@ export default function PerformancePanel({
             </label>
           </div>
           <div
+            id="profile-level-progress"
             className={styles.levelGoalProgress}
-            aria-label="Progresso atual"
+            aria-label="Progresso acumulado para o próximo nível"
           >
+            <strong id="profile-current-level" aria-live="polite">
+              Nível {level} · metas acumuladas para o nível {level + 1}
+            </strong>
             <span>
               Questões: {metrics.questions.toLocaleString("pt-BR")} /{" "}
-              {goalNumbers.questions.toLocaleString("pt-BR")}
+              {nextGoals.questions.toLocaleString("pt-BR")}
             </span>
             <progress
-              max={goalNumbers.questions}
-              value={Math.min(metrics.questions, goalNumbers.questions)}
+              id="profile-questions-progress"
+              aria-label="Questões para o próximo nível"
+              max={nextGoals.questions}
+              value={Math.min(metrics.questions, nextGoals.questions)}
             />
             <span>
               Tempo:{" "}
               {metrics.studyHours.toLocaleString("pt-BR", {
                 maximumFractionDigits: 1,
               })}{" "}
-              / {goalNumbers.studyHours} h
+              / {nextGoals.studyHours} h
             </span>
             <progress
-              max={goalNumbers.studyHours}
-              value={Math.min(metrics.studyHours, goalNumbers.studyHours)}
+              id="profile-hours-progress"
+              aria-label="Horas para o próximo nível"
+              max={nextGoals.studyHours}
+              value={Math.min(metrics.studyHours, nextGoals.studyHours)}
             />
             <span>
-              Simulados: {metrics.exams} / {goalNumbers.exams}
+              Simulados: {metrics.exams} / {nextGoals.exams}
             </span>
             <progress
-              max={goalNumbers.exams}
-              value={Math.min(metrics.exams, goalNumbers.exams)}
+              id="profile-exams-progress"
+              aria-label="Simulados para o próximo nível"
+              max={nextGoals.exams}
+              value={Math.min(metrics.exams, nextGoals.exams)}
             />
           </div>
           <div
+            id="profile-frame-grid"
             className={styles.levelFrameGrid}
             aria-label="Molduras disponíveis"
           >
@@ -410,10 +389,11 @@ export default function PerformancePanel({
               return (
                 <button
                   key={frame.id}
+                  id={`profile-frame-${frame.id}`}
                   className={styles.levelFrameChoice}
                   type="button"
                   data-rank={frame.id}
-                  aria-pressed={draftFrame === frame.id}
+                  aria-pressed={effectiveFrame === frame.id}
                   disabled={!isUnlocked}
                   onClick={() => setDraftFrame(frame.id)}
                 >
@@ -422,7 +402,7 @@ export default function PerformancePanel({
                     data-rank={frame.id}
                     aria-hidden="true"
                   >
-                    <span>{preferences.name.slice(0, 1).toUpperCase()}</span>
+                    <span>{profileName.slice(0, 1).toUpperCase()}</span>
                     <img
                       src={frame.imageUrl}
                       alt=""
@@ -432,13 +412,36 @@ export default function PerformancePanel({
                   </span>
                   <span className={styles.levelFrameInfo}>
                     <strong>{frame.name}</strong>
-                    <small>
-                      {isUnlocked
-                        ? frame.multiplier === 0
-                          ? "Desbloqueada"
-                          : `Desbloqueada · ${frame.multiplier}× metas`
-                        : `Bloqueada · ${frame.multiplier}× metas`}
-                    </small>
+                    <small>{isUnlocked ? "Desbloqueada" : "Bloqueada"}</small>
+                    <span
+                      id={`profile-frame-requirements-${frame.id}`}
+                      className={styles.levelFrameRequirements}
+                    >
+                      {frame.multiplier === 0 ? (
+                        <span>Moldura inicial · sem metas</span>
+                      ) : (
+                        <>
+                          <span>
+                            {(
+                              goalNumbers.questions * frame.multiplier
+                            ).toLocaleString("pt-BR")}{" "}
+                            questões
+                          </span>
+                          <span>
+                            {(
+                              goalNumbers.studyHours * frame.multiplier
+                            ).toLocaleString("pt-BR")}{" "}
+                            h de estudo
+                          </span>
+                          <span>
+                            {(
+                              goalNumbers.exams * frame.multiplier
+                            ).toLocaleString("pt-BR")}{" "}
+                            simulados
+                          </span>
+                        </>
+                      )}
+                    </span>
                   </span>
                 </button>
               );

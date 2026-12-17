@@ -1,6 +1,7 @@
 import type {
   LevelGoals,
   MockExam,
+  DailyQuestionRecord,
   ProfileFrame,
   StudySession,
 } from "../types";
@@ -27,14 +28,18 @@ const summonerBorderLevels = [
 export const profileFrameTiers: ProfileFrameTier[] = summonerBorderLevels.map(
   (level, index) => ({
     id: `level-${level}`,
-    name: `Nível ${level}`,
-    level,
+    name: `Nível ${index + 1}`,
+    level: index + 1,
     multiplier: index,
     imageUrl: `https://wiki.leagueoflegends.com/en-us/images/Level_${level}_Summoner_Icon_Border.png`,
   }),
 );
 
-export function getProfileMetrics(sessions: StudySession[], exams: MockExam[]) {
+export function getProfileMetrics(
+  sessions: StudySession[],
+  exams: MockExam[],
+  dailyQuestionRecords: DailyQuestionRecord[] = [],
+) {
   const sessionQuestions = sessions.reduce(
     (sum, session) => sum + session.questions,
     0,
@@ -42,8 +47,12 @@ export function getProfileMetrics(sessions: StudySession[], exams: MockExam[]) {
   const examQuestions = exams.reduce((sum, exam) => sum + exam.total, 0);
   const correct =
     sessions.reduce((sum, session) => sum + session.correct, 0) +
-    exams.reduce((sum, exam) => sum + exam.correct, 0);
-  const questions = sessionQuestions + examQuestions;
+    exams.reduce((sum, exam) => sum + exam.correct, 0) +
+    dailyQuestionRecords.reduce((sum, record) => sum + record.correct, 0);
+  const questions =
+    sessionQuestions +
+    examQuestions +
+    dailyQuestionRecords.reduce((sum, record) => sum + record.questions, 0);
   return {
     questions,
     correct,
@@ -54,17 +63,46 @@ export function getProfileMetrics(sessions: StudySession[], exams: MockExam[]) {
   };
 }
 
+/** Each complete set of all three goals advances one study level. */
+export function getProfileLevelProgress(
+  metrics: LevelGoals,
+  goals: LevelGoals,
+) {
+  const keys = ["questions", "studyHours", "exams"] as const;
+  const normalizedGoals = Object.fromEntries(
+    keys.map((key) => [
+      key,
+      Number.isSafeInteger(goals[key]) && goals[key] >= 1
+        ? goals[key]
+        : defaultLevelGoals[key],
+    ]),
+  ) as unknown as LevelGoals;
+  const completedGoals = Math.floor(
+    Math.min(
+      ...keys.map(
+        (key) =>
+          (Number.isFinite(metrics[key]) ? Math.max(0, metrics[key]) : 0) /
+          normalizedGoals[key],
+      ),
+    ),
+  );
+  const level = completedGoals + 1;
+  return {
+    level,
+    nextGoals: {
+      questions: normalizedGoals.questions * level,
+      studyHours: normalizedGoals.studyHours * level,
+      exams: normalizedGoals.exams * level,
+    },
+    unlockedFrames: profileFrameTiers
+      .filter((tier) => tier.level <= level)
+      .map((tier) => tier.id),
+  };
+}
+
 export function getUnlockedProfileFrames(
   metrics: LevelGoals,
   goals: LevelGoals,
 ) {
-  return profileFrameTiers
-    .filter(
-      (tier) =>
-        tier.multiplier === 0 ||
-        (metrics.questions >= goals.questions * tier.multiplier &&
-          metrics.studyHours >= goals.studyHours * tier.multiplier &&
-          metrics.exams >= goals.exams * tier.multiplier),
-    )
-    .map((tier) => tier.id);
+  return getProfileLevelProgress(metrics, goals).unlockedFrames;
 }

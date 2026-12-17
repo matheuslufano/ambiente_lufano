@@ -2,24 +2,33 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  position: relative;
-  margin-top: 6px;
+  position: fixed;
+  z-index: 40;
+  bottom: var(--workspace-gutter);
+  left: 50%;
+  width: min(900px, calc(100vw - 64px));
+  margin: 0;
+  transform: translateX(-50%);
   flex-shrink: 0;
 }
 .dock {
   width: 100%;
-  min-height: 60px;
-  background: #d8d8d8;
-  backdrop-filter: blur(28px) saturate(125%);
-  border: 1px solid #ffffff80;
-  border-radius: 9px;
+  min-height: 64px;
+  background: rgba(218, 224, 231, 0.76);
+  backdrop-filter: blur(32px) saturate(145%);
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  border-radius: 40px;
   box-shadow:
     0 12px 32px #23190d20,
     inset 0 1px 1px #fff5;
-  padding: 5px 12px;
+  padding: 6px 12px;
   display: flex;
   align-items: center;
   justify-content: center;
+}
+:global([data-theme="dark"]) .dock {
+  background: rgba(52, 60, 70, 0.82);
+  border-color: rgba(220, 228, 238, 0.24);
 }
 .tools {
   display: grid;
@@ -34,26 +43,35 @@
   min-width: 0;
   border: 0;
   background: transparent;
-  padding: 0 3px 6px;
+  padding: 0 8px;
   cursor: pointer;
   display: flex;
   align-items: center;
-  flex-direction: column;
+  flex-direction: row-reverse;
   transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+  color: var(--text);
+  justify-content: center;
+  gap: 10px;
+  min-height: 46px;
+  border-right: 1px solid var(--separator);
+  border-radius: 0;
+}
+.dockButton:last-child {
+  border-right: 0;
 }
 .dockButton:hover {
-  transform: translateY(-2px) scale(1.05);
+  transform: translateY(-1px);
 }
 .appIcon {
-  width: min(44px, 100%);
-  height: 44px;
+  width: 30px;
+  height: 34px;
   display: grid;
   place-items: center;
-  color: #202020;
+  color: var(--text);
 }
 .appIcon > svg {
-  width: 38px;
-  height: 38px;
+  width: 26px;
+  height: 26px;
 }
 .activeDot {
   position: absolute;
@@ -228,56 +246,57 @@
   align-self: end;
   min-height: 40px;
 }
-.activeIslandAnchor {
-  position: fixed;
-  top: max(12px, env(safe-area-inset-top));
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 10000;
-  width: max-content;
-  max-width: calc(100vw - 24px);
-  pointer-events: none;
-}
 .activeIsland {
   position: relative;
-  width: max-content;
+  width: 100%;
   max-width: 100%;
   box-sizing: border-box;
   isolation: isolate;
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 14px;
+  gap: 12px;
   border: 1px solid var(--glass-border);
   border-radius: 22px;
-  background: color-mix(in srgb, var(--surface) 94%, transparent);
+  background: var(--surface);
   backdrop-filter: blur(24px) saturate(130%);
   color: var(--text);
-  padding: 10px 14px;
+  min-height: 70px;
+  padding: 12px 14px;
   box-shadow: 0 10px 34px #0003;
   pointer-events: auto;
-  cursor: grab;
 }
-.activeIsland:active {
-  cursor: grabbing;
+.activeIsland[data-running="true"] {
+  border-color: var(--active-study-glow);
+  background: var(--active-study-surface);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--active-study-glow) 55%, transparent),
+    0 0 20px color-mix(in srgb, var(--active-study-glow) 48%, transparent),
+    0 10px 34px #0003,
+    inset 0 1px 0 color-mix(in srgb, var(--active-study-glow) 28%, white);
 }
-.activeIsland > div {
+.activeIslandIdentity {
   display: flex;
-  flex: 1 1 120px;
+  align-items: center;
+  gap: 12px;
   min-width: 0;
+}
+.activeIslandDetails {
+  display: flex;
   flex-direction: column;
   gap: 4px;
-  max-width: 150px;
+  min-width: 0;
+}
+.activeIslandTimer {
+  display: block;
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
 }
 .activeIsland strong {
   font-size: 10px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.activeIsland > div > span {
-  font-size: 8px;
-  color: var(--muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -287,17 +306,26 @@
   font-size: 15px;
   color: var(--accent);
 }
+.activeIsland[data-running="true"] .activeIslandTimer {
+  color: var(--active-study-green);
+  font-weight: 700;
+}
 .activeIsland button {
   background: var(--control);
   border: 1px solid var(--control-border);
   color: var(--text);
-  width: 28px;
-  height: 28px;
+  width: 36px;
+  height: 36px;
   pointer-events: auto;
 }
+.activeIslandActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
 .islandMessage {
-  flex-basis: 100%;
-  max-width: 320px;
+  grid-column: 1 / -1;
+  max-width: 100%;
   padding: 7px 10px;
   border: 1px solid #c63f3f55;
   border-radius: 10px;
@@ -316,6 +344,11 @@
 }
 .pulse[data-paused="true"] {
   background: #d7b495;
+}
+.pulse[data-paused="false"] {
+  background: var(--active-study-glow);
+  box-shadow: 0 0 0 4px
+    color-mix(in srgb, var(--active-study-glow) 22%, transparent);
 }
 .sessionSummary {
   padding: 16px;
@@ -368,19 +401,26 @@
     box-shadow: 0 0 0 5px #c63f3f14;
   }
 }
-@media (max-width: 700px) {
+@media (max-width: 760px) {
+  .dockButton {
+    padding-inline: 0;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    min-height: 48px;
+    border-right: 0;
+  }
   .dockArea {
-    position: fixed;
-    bottom: max(16px, env(safe-area-inset-bottom));
-    left: 50%;
-    transform: translateX(-50%);
-    z-index: 40;
-    margin: 0;
-    width: calc(100% - 24px);
+    position: relative;
+    bottom: auto;
+    left: auto;
+    margin: 10px 0 0;
+    width: 100%;
+    transform: none;
   }
   .dock {
-    padding: 10px 13px;
-    min-height: 74px;
+    padding: 6px;
+    min-height: 68px;
     border-radius: 25px;
   }
   .appIcon {
@@ -427,20 +467,46 @@
   .startPickerMenu {
     max-height: min(280px, 42vh);
   }
-  .activeIslandAnchor {
-    max-width: calc(100vw - 24px);
-  }
   .activeIsland {
-    gap: 9px;
-    padding: 9px 11px;
+    gap: 8px;
+    min-height: 70px;
+    padding: 10px;
   }
-  .activeIsland > div {
-    max-width: 105px;
+  .activeIslandIdentity {
+    gap: 8px;
+  }
+  .activeIslandTimer {
+    font-size: 12px;
+  }
+  .activeIsland button {
+    width: 32px;
+    height: 32px;
+  }
+  .activeIslandActions {
+    gap: 5px;
   }
   .activeIsland time {
     font-size: 12px;
   }
   .islandMessage {
     max-width: 100%;
+  }
+}
+
+.dockLabel {
+  display: none;
+}
+@media (min-width: 761px) and (max-width: 1250px) {
+  .dockButton {
+    gap: 4px;
+    padding-inline: 3px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dockButton {
+    transition: none;
+  }
+  .dockButton:hover {
+    transform: none;
   }
 }

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import {
+  ArrowUpRight,
   BookOpen,
   Globe,
   GraduationCap,
@@ -12,11 +13,7 @@ import {
 import { useStudyStore } from "../../store/useStudyStore";
 import type { StudyShortcut } from "../../types";
 import { validShortcuts } from "../../lib/shortcuts";
-import {
-  GlassButton,
-  GlassIconButton,
-  GlassModal,
-} from "../Glass/Glass";
+import { GlassButton, GlassIconButton, GlassModal } from "../Glass/Glass";
 
 import styles from "./StudyShortcuts.module.css";
 
@@ -109,21 +106,13 @@ export default function StudyShortcuts() {
   }
 
   function handleRemoveShortcut(id: string) {
-    setDraft((current) =>
-      current.filter((item) => item.id !== id),
-    );
+    setDraft((current) => current.filter((item) => item.id !== id));
   }
 
-  function handleChange(
-    id: string,
-    field: "label" | "url",
-    value: string,
-  ) {
+  function handleChange(id: string, field: "label" | "url", value: string) {
     setDraft((current) =>
       current.map((item) =>
-        item.id === id
-          ? { ...item, [field]: value }
-          : item,
+        item.id === id ? { ...item, [field]: value } : item,
       ),
     );
   }
@@ -139,10 +128,7 @@ export default function StudyShortcuts() {
         <span>Atalhos de estudo</span>
       </h3>
 
-      <div
-        id="study-shortcuts-list"
-        className={styles.links}
-      >
+      <div id="study-shortcuts-list" className={styles.links}>
         {shortcuts.map((shortcut) => (
           <a
             id={`study-shortcut-${shortcut.id}`}
@@ -152,10 +138,12 @@ export default function StudyShortcuts() {
             target="_blank"
             rel="noopener noreferrer"
             title={shortcut.label}
-            aria-label={`Abrir ${shortcut.label}`}
+            aria-label={`Abrir ${shortcut.label} em outro site`}
             data-kind={shortcut.icon}
           >
             <ShortcutLogo shortcut={shortcut} />
+            <span>{shortcut.label}</span>
+            <ArrowUpRight size={13} aria-hidden="true" />
           </a>
         ))}
 
@@ -178,15 +166,9 @@ export default function StudyShortcuts() {
         open={open}
         onClose={() => setOpen(false)}
       >
-        <form
-          className="form-stack"
-          onSubmit={handleSave}
-        >
+        <form className="form-stack" onSubmit={handleSave}>
           {draft.map((shortcut) => (
-            <div
-              key={shortcut.id}
-              className={styles.shortcutFields}
-            >
+            <div key={shortcut.id} className={styles.shortcutFields}>
               <label>
                 Nome
                 <input
@@ -196,11 +178,7 @@ export default function StudyShortcuts() {
                   required
                   maxLength={48}
                   onChange={(event) =>
-                    handleChange(
-                      shortcut.id,
-                      "label",
-                      event.target.value,
-                    )
+                    handleChange(shortcut.id, "label", event.target.value)
                   }
                 />
               </label>
@@ -215,11 +193,7 @@ export default function StudyShortcuts() {
                   required
                   maxLength={2048}
                   onChange={(event) =>
-                    handleChange(
-                      shortcut.id,
-                      "url",
-                      event.target.value,
-                    )
+                    handleChange(shortcut.id, "url", event.target.value)
                   }
                 />
               </label>
@@ -228,9 +202,7 @@ export default function StudyShortcuts() {
                 id={`shortcut-remove-${shortcut.id}`}
                 type="button"
                 aria-label={`Remover ${shortcut.label || "site"}`}
-                onClick={() =>
-                  handleRemoveShortcut(shortcut.id)
-                }
+                onClick={() => handleRemoveShortcut(shortcut.id)}
               >
                 <Trash2 size={14} />
               </GlassIconButton>
@@ -247,19 +219,12 @@ export default function StudyShortcuts() {
           </GlassButton>
 
           {error && (
-            <p
-              className="error-message"
-              role="alert"
-            >
+            <p className="error-message" role="alert">
               {error}
             </p>
           )}
 
-          <GlassButton
-            id="shortcuts-save"
-            type="submit"
-            variant="primary"
-          >
+          <GlassButton id="shortcuts-save" type="submit" variant="primary">
             Salvar atalhos
           </GlassButton>
         </form>

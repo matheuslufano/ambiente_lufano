@@ -136,9 +136,20 @@ export default function SchedulePlanner() {
               </article>
             ))}
           {!activities.length && (
-            <p className="form-hint">
-              Nenhuma atividade planejada. Adicione a primeira ao lado.
-            </p>
+            <div className={styles.emptyNotice}>
+              <p>
+                Sua agenda está livre. Escolha uma matéria e reserve um horário
+                para estudar.
+              </p>
+              <GlassButton
+                id="planning-first-activity"
+                onClick={() =>
+                  document.getElementById("planning-subject")?.focus()
+                }
+              >
+                Planejar primeira atividade
+              </GlassButton>
+            </div>
           )}
         </section>
       </div>

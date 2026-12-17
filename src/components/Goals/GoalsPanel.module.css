@@ -1,13 +1,34 @@
 .panel {
-  padding: 24px;
+  container-type: inline-size;
+  padding: clamp(16px, 1.6vw, 28px);
   display: flex;
   flex-direction: column;
-  gap: 22px;
+  gap: 14px;
   overflow: auto;
 }
 .overview {
   position: relative;
-  padding-top: 4px;
+  padding: 0 0 4px;
+  border-bottom: 1px solid var(--separator);
+}
+.activeStudySlot:empty {
+  display: none;
+}
+.activeStudySlot:not(:empty) {
+  width: 100%;
+  min-width: 0;
+}
+.goalHeading {
+  display: grid;
+  grid-template-columns: 70px minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+  padding-right: 38px;
+}
+.goalHeading :global([data-component="institution-emblem"]) {
+  width: 70px;
+  height: 78px;
+  margin: 0;
 }
 .panel > section:last-of-type {
   margin-top: auto;
@@ -20,25 +41,70 @@
   border: 0;
 }
 .overview h2 {
-  text-align: center;
-  font-size: 15px;
+  text-align: left;
+  font-size: clamp(16px, 1.25vw, 21px);
   font-weight: 700;
-  line-height: 1.4;
-  margin: 10px 0 0;
+  line-height: 1.25;
+  margin: 0;
+  overflow-wrap: anywhere;
 }
 .goalDetails {
-  margin: 26px 8px 0;
+  display: grid;
+  gap: 8px;
+  margin: 12px 0 0;
   font-size: 13px;
-  line-height: 1.25;
+  line-height: 1.35;
 }
 .goalDetails p {
+  display: flex;
+  align-items: center;
+  gap: 9px;
   margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.goalDetails svg,
+.salaryRow svg {
+  flex: 0 0 auto;
+  color: var(--text);
+}
+.salaryRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 10px;
+  margin-top: 2px;
+  border-top: 1px solid var(--separator);
+}
+.salaryRow > span {
+  display: flex;
+  align-items: center;
+  gap: 9px;
 }
 .goalDetails strong {
-  display: block;
-  margin-top: 5px;
-  font-size: clamp(25px, 2.3vw, 34px);
+  display: inline-block;
+  font-size: clamp(18px, 1.6vw, 25px);
   font-weight: 750;
-  letter-spacing: -0.8px;
+  letter-spacing: -0.6px;
   line-height: 1.2;
+  white-space: nowrap;
+}
+@media (max-width: 1140px) {
+  .goalHeading {
+    grid-template-columns: 52px minmax(0, 1fr);
+    gap: 8px;
+    padding-right: 28px;
+  }
+  .goalHeading :global([data-component="institution-emblem"]) {
+    width: 52px;
+    height: 62px;
+  }
+  .goalDetails {
+    font-size: 11px;
+  }
+  .salaryRow {
+    align-items: flex-start;
+    flex-direction: column;
+  }
 }

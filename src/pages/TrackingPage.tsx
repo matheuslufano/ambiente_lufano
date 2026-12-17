@@ -1,3 +1,4 @@
+import { GlassButton } from "../components/Glass/Glass";
 import { useState } from "react";
 import {
   ChartNoAxesCombined,
@@ -10,7 +11,6 @@ import {
   BarChart,
   CartesianGrid,
   Cell,
-  Legend,
   Pie,
   PieChart,
   ResponsiveContainer,
@@ -27,7 +27,7 @@ import {
 import StudyHistory from "../components/Performance/StudyHistory";
 import SessionFilters from "./SessionFilters";
 import styles from "./WorkspacePages.module.css";
-export default function TrackingPage() {
+export default function TrackingPage({ onStudy }: { onStudy: () => void }) {
   const { sessions, subjects } = useStudyStore();
   const [tab, setTab] = useState("time"),
     [grouping, setGrouping] = useState("subjects");
@@ -111,6 +111,17 @@ export default function TrackingPage() {
           onChange={setFilters}
         />
         <div>
+          {!filtered.length && (
+            <div id="tracking-empty-actions" className={styles.emptyNotice}>
+              <p>
+                Nenhum estudo neste período. Ajuste os filtros ou comece seu
+                primeiro registro.
+              </p>
+              <GlassButton id="tracking-start-study" onClick={onStudy}>
+                Iniciar estudo
+              </GlassButton>
+            </div>
+          )}
           <div className={styles.metrics}>
             <article>
               <span>Tempo líquido</span>
@@ -149,7 +160,7 @@ export default function TrackingPage() {
               </div>
               {pie.length ? (
                 <>
-                  <ResponsiveContainer width="100%" height={340}>
+                  <ResponsiveContainer width="100%" height={240}>
                     <PieChart>
                       <Pie
                         data={pie}
@@ -163,7 +174,6 @@ export default function TrackingPage() {
                         ))}
                       </Pie>
                       <Tooltip formatter={(v) => formatDuration(Number(v))} />
-                      <Legend />
                     </PieChart>
                   </ResponsiveContainer>
                   <div className={styles.tableScroll}>
@@ -204,7 +214,7 @@ export default function TrackingPage() {
                 Minutos dedicados a cada matéria por dia estudado.
               </p>
               {timeline.length ? (
-                <ResponsiveContainer width="100%" height={350}>
+                <ResponsiveContainer width="100%" height={260}>
                   <BarChart data={timeline}>
                     <CartesianGrid strokeDasharray="3 3" vertical={false} />
                     <XAxis
@@ -221,11 +231,7 @@ export default function TrackingPage() {
                         subjects.find((s) => s.id === name)?.name || name,
                       ]}
                     />
-                    <Legend
-                      formatter={(name) =>
-                        subjects.find((s) => s.id === name)?.name || name
-                      }
-                    />
+
                     {subjects
                       .filter((s) =>
                         filtered.some((row) => row.subjectId === s.id),

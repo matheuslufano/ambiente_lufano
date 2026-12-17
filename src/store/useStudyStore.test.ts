@@ -91,6 +91,7 @@ describe("mock exam records", () => {
       title: "Simulado inicial",
       total: 20,
       correct: 12,
+      coverColor: "#d8e5d3",
     });
     const exam = useStudyStore.getState().mockExams[0];
     expect(
@@ -98,6 +99,7 @@ describe("mock exam records", () => {
         title: "Simulado revisado",
         total: 25,
         correct: 18,
+        coverColor: "#d7e8ff",
       }),
     ).toBe(true);
     expect(useStudyStore.getState().mockExams[0]).toMatchObject({
@@ -106,6 +108,7 @@ describe("mock exam records", () => {
       title: "Simulado revisado",
       total: 25,
       correct: 18,
+      coverColor: "#d7e8ff",
     });
     expect(
       useStudyStore.getState().updateMockExam(exam.id, {
@@ -116,5 +119,52 @@ describe("mock exam records", () => {
     ).toBe(false);
     useStudyStore.getState().removeMockExam(exam.id);
     expect(useStudyStore.getState().mockExams).toEqual([]);
+  });
+});
+
+describe("daily question records", () => {
+  beforeEach(() => {
+    useStudyStore.setState({ dailyQuestionRecords: [] });
+  });
+
+  it("stores dated question totals by subject", () => {
+    const date = dateKey(new Date());
+    expect(
+      useStudyStore.getState().addDailyQuestionRecord({
+        subjectId: "portugues",
+        date,
+        questions: 20,
+        correct: 16,
+      }),
+    ).toBe(true);
+    expect(useStudyStore.getState().dailyQuestionRecords[0]).toMatchObject({
+      subjectId: "portugues",
+      date,
+      questions: 20,
+      correct: 16,
+    });
+  });
+
+  it("rejects incorrect totals and future dates", () => {
+    const add = useStudyStore.getState().addDailyQuestionRecord;
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    expect(
+      add({
+        subjectId: "portugues",
+        date: dateKey(new Date()),
+        questions: 5,
+        correct: 6,
+      }),
+    ).toBe(false);
+    expect(
+      add({
+        subjectId: "portugues",
+        date: dateKey(tomorrow),
+        questions: 5,
+        correct: 3,
+      }),
+    ).toBe(false);
+    expect(useStudyStore.getState().dailyQuestionRecords).toEqual([]);
   });
 });

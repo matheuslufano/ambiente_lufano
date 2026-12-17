@@ -30,7 +30,10 @@ function download(name: string, content: string, type: string) {
 export default function SettingsPanel({
   section,
   idPrefix = "settings",
-}: { section?: "profile" | "appearance" | "study"; idPrefix?: string } = {}) {
+}: {
+  section?: "profile" | "appearance" | "study" | "data";
+  idPrefix?: string;
+} = {}) {
   const { preferences, setPreferences, sessions } = useStudyStore();
   const [auth, setAuth] = useState(false);
   const [message, setMessage] = useState("");
@@ -154,7 +157,7 @@ export default function SettingsPanel({
           </label>
         </div>
       )}
-      {!section && (
+      {(!section || section === "data") && (
         <div className={styles.section}>
           <h3>
             <HardDrive size={14} /> Seus dados

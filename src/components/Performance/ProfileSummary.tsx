@@ -1,37 +1,45 @@
+import { useProfileName } from "../../hooks/useProfileName";
 import { useStudyStore } from "../../store/useStudyStore";
 import { useVisualAsset } from "../../hooks/useVisualAsset";
-import { usePet } from "../../hooks/usePet";
-import { petLevel } from "../../services/rewardService";
 import {
   defaultLevelGoals,
   getProfileMetrics,
-  getUnlockedProfileFrames,
+  getProfileLevelProgress,
   profileFrameTiers,
 } from "../../lib/profileFrames";
 
 import styles from "./PerformancePanel.module.css";
 
-export type ProfileMetric = "questions" | "time" | "exams";
+export type ProfileMetric = "questions" | "time" | "exams" | "level";
 
 export default function ProfileSummary({
   onSettings,
   selectedMetric = "time",
   onMetricChange = () => {},
-  onOpenLevels = () => {},
 }: {
   onSettings: () => void;
   selectedMetric?: ProfileMetric;
   onMetricChange?: (metric: ProfileMetric) => void;
-  onOpenLevels?: () => void;
 }) {
-  const { preferences, sessions, mockExams } = useStudyStore();
+  const { preferences, sessions, mockExams, dailyQuestionRecords } =
+    useStudyStore();
+  const profileName = useProfileName();
   const { url: avatar } = useVisualAsset("avatar");
-  const { pet } = usePet();
-  const { level } = petLevel(pet?.xp ?? 0);
-  const metrics = getProfileMetrics(sessions, mockExams);
-  const unlockedFrames = getUnlockedProfileFrames(
-    metrics,
-    preferences.levelGoals ?? defaultLevelGoals,
+  const metrics = getProfileMetrics(sessions, mockExams, dailyQuestionRecords);
+  const goals = preferences.levelGoals ?? defaultLevelGoals;
+  const { level, unlockedFrames } = getProfileLevelProgress(metrics, goals);
+  const levelProgress = Math.max(
+    0,
+    Math.min(
+      1,
+      Math.min(
+        metrics.questions / (goals.questions * level),
+        metrics.studyHours / (goals.studyHours * level),
+        metrics.exams / (goals.exams * level),
+      ) *
+        level -
+        (level - 1),
+    ),
   );
   const selectedFrameId =
     preferences.profileFrame &&
@@ -49,7 +57,7 @@ export default function ProfileSummary({
         <div
           className={styles.avatarFrame}
           data-rank={frame.id}
-          aria-label={`Moldura de invocador nível ${frame.level}; nível de estudo ${level}`}
+          aria-label={`Moldura de estudo nível ${frame.level}; nível de estudo ${level}`}
         >
           <button
             id="profile-avatar"
@@ -58,12 +66,9 @@ export default function ProfileSummary({
             className={styles.avatar}
           >
             {avatar ? (
-              <img
-                src={avatar}
-                alt={`Foto de ${preferences.name || "perfil"}`}
-              />
+              <img src={avatar} alt={`Foto de ${profileName || "perfil"}`} />
             ) : (
-              preferences.name
+              profileName
                 .split(" ")
                 .slice(0, 2)
                 .map((n) => n[0])
@@ -80,7 +85,20 @@ export default function ProfileSummary({
           />
           <span className={styles.avatarLevel}>Nv. {level}</span>
         </div>
-        <h2>{preferences.name}</h2>
+        <div className={styles.profileDetails}>
+          <h2 id="profile-user-name">{profileName || "Seu perfil"}</h2>
+          <div className={styles.profileProgress}>
+            <progress
+              id="profile-level-progress-bar"
+              aria-label={`Progresso das metas para o nível ${level + 1}`}
+              max={1}
+              value={levelProgress}
+            />
+            <span>
+              {Math.floor(levelProgress * 100)}% · Nv. {level + 1}
+            </span>
+          </div>
+        </div>
       </div>
       <div className={styles.metrics}>
         <button
@@ -118,8 +136,9 @@ export default function ProfileSummary({
         <button
           id="profile-metric-level"
           type="button"
+          aria-pressed={selectedMetric === "level"}
           aria-label="Abrir metas e molduras de nível"
-          onClick={onOpenLevels}
+          onClick={() => onMetricChange("level")}
         >
           <span>Nível</span>
           <strong>Nv. {level}</strong>

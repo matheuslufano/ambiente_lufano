@@ -206,10 +206,18 @@ export default function PlanningPage() {
               );
             })}
             {!plans.length && (
-              <p className={styles.emptyNotice}>
-                Nenhuma meta para este período. Clique em Nova meta para definir
-                sua dedicação.
-              </p>
+              <div className={styles.emptyNotice}>
+                <p>
+                  Defina quanto tempo você quer dedicar a cada matéria neste
+                  período.
+                </p>
+                <GlassButton
+                  id="planning-first-goal"
+                  onClick={() => setAdding(true)}
+                >
+                  Criar primeira meta
+                </GlassButton>
+              </div>
             )}
           </section>
         </>

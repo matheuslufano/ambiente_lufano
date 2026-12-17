@@ -4,35 +4,101 @@ import type { Session } from "@supabase/supabase-js";
 import { supabase } from "../../lib/supabase";
 import { GlassButton, GlassModal } from "../Glass/Glass";
 import styles from "./AccountAccess.module.css";
-import { syncStudyWorkspace, useStudySyncStatus } from "../../services/studySyncService";
+import {
+  syncStudyWorkspace,
+  useStudySyncStatus,
+} from "../../services/studySyncService";
 export type AccountMode = "login" | "signup" | "reset";
+type AuthError = { message?: string; code?: string; status?: number };
+
+function getAuthErrorMessage(error: unknown, mode: AccountMode) {
+  const authError = (error || {}) as AuthError;
+  const details =
+    `${authError.message || ""} ${authError.code || ""}`.toLowerCase();
+
+  if (
+    authError.status === 521 ||
+    authError.status === 522 ||
+    authError.status === 503 ||
+    /project.*paused|project.*inactive|database.*not active|service unavailable/.test(
+      details,
+    )
+  ) {
+    return "O banco de dados está pausado ou indisponível. Retome o projeto no painel da Supabase e tente novamente.";
+  }
+  if (
+    error instanceof TypeError ||
+    /failed to fetch|network|fetch error|connection/.test(details)
+  ) {
+    return "Não foi possível conectar à Supabase. Verifique sua internet e tente novamente.";
+  }
+  if (/invalid login credentials|invalid_credentials/.test(details)) {
+    return "E-mail ou senha incorretos. Confira os dados e tente novamente.";
+  }
+  if (/email not confirmed/.test(details)) {
+    return "Confirme seu e-mail pelo link enviado antes de entrar.";
+  }
+  if (/already registered|user already exists/.test(details)) {
+    return "Este e-mail já possui uma conta. Entre ou use a recuperação de senha.";
+  }
+  if (/rate limit|too many requests/.test(details)) {
+    return "Muitas tentativas em pouco tempo. Aguarde alguns minutos e tente novamente.";
+  }
+  if (/password.*(weak|short)|weak_password/.test(details)) {
+    return "A senha não atende aos requisitos. Use uma senha mais forte e tente novamente.";
+  }
+  if (/invalid email|email_address_invalid/.test(details)) {
+    return "Informe um endereço de e-mail válido.";
+  }
+  if (/signup is disabled|signups not allowed/.test(details)) {
+    return "A criação de contas está desativada neste momento.";
+  }
+  if (mode === "reset")
+    return "Não foi possível enviar o link de recuperação. Confira o e-mail e tente novamente.";
+  if (mode === "signup")
+    return "Não foi possível criar sua conta agora. Tente novamente.";
+  return "Não foi possível entrar agora. Tente novamente.";
+}
+
 export function useAccountSession() {
   const [session, setSession] = useState<Session | null>(null),
-    [loading, setLoading] = useState(!!supabase);
+    [loading, setLoading] = useState(!!supabase),
+    [sessionError, setSessionError] = useState("");
   useEffect(() => {
     if (!supabase) {
       setLoading(false);
       return;
     }
     let alive = true;
-    void supabase!.auth.getSession().then(({ data }) => {
-      if (alive) {
-        setSession(data.session);
-        setLoading(false);
-      }
-    });
+    void supabase!.auth
+      .getSession()
+      .then(({ data, error }) => {
+        if (alive) {
+          setSession(data.session);
+          if (error) setSessionError(getAuthErrorMessage(error, "login"));
+          setLoading(false);
+        }
+      })
+      .catch((error: unknown) => {
+        if (alive) {
+          setSessionError(getAuthErrorMessage(error, "login"));
+          setLoading(false);
+        }
+      });
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, next) => {
-      setSession(next);
-      setLoading(false);
+      if (alive) {
+        setSession(next);
+        setLoading(false);
+      }
     });
     return () => {
       alive = false;
       subscription.unsubscribe();
     };
   }, []);
-  return { session, loading };
+  return { session, loading, sessionError };
 }
 export default function AccountAccess({
   open,
@@ -40,27 +106,32 @@ export default function AccountAccess({
   mode = "login",
   onModeChange,
   idPrefix = "account",
+  inline = false,
 }: {
   open: boolean;
   onClose: () => void;
   mode?: AccountMode;
   onModeChange?: (mode: AccountMode) => void;
   idPrefix?: string;
+  inline?: boolean;
 }) {
-  const { session, loading } = useAccountSession();
+  const { session, loading, sessionError } = useAccountSession();
   const syncStatus = useStudySyncStatus();
   const [current, setCurrent] = useState<AccountMode>(mode),
     [pending, setPending] = useState(false),
-    [message, setMessage] = useState("");
+    [message, setMessage] = useState(""),
+    [messageIsError, setMessageIsError] = useState(false);
   useEffect(() => {
     if (open) {
       setCurrent(mode);
       setMessage("");
+      setMessageIsError(false);
     }
   }, [open, mode]);
   const changeMode = (next: AccountMode) => {
     setCurrent(next);
     setMessage("");
+    setMessageIsError(false);
     onModeChange?.(next);
   };
   async function submit(event: React.FormEvent<HTMLFormElement>) {
@@ -70,6 +141,8 @@ export default function AccountAccess({
       email = String(data.get("email")),
       password = String(data.get("password") || "");
     setPending(true);
+    setMessage("");
+    setMessageIsError(false);
     try {
       const result =
         current === "login"
@@ -81,33 +154,32 @@ export default function AccountAccess({
               });
       setMessage(
         result.error
-          ? result.error.message
+          ? getAuthErrorMessage(result.error, current)
           : current === "login"
             ? "Você entrou na sua conta. A sincronização dos estudos foi iniciada."
             : current === "signup"
               ? "Conta criada. Verifique seu e-mail para confirmar o cadastro."
               : "Enviamos um link de recuperação para seu e-mail.",
       );
-    } catch {
-      setMessage("Não foi possível conectar agora. Tente novamente.");
+      setMessageIsError(!!result.error);
+    } catch (error) {
+      setMessage(getAuthErrorMessage(error, current));
+      setMessageIsError(true);
     } finally {
       setPending(false);
     }
   }
-  return (
-    <GlassModal
-      id={`${idPrefix}-access-modal`}
-      title={
-        current === "login"
-          ? "Entrar na conta"
-          : current === "signup"
-            ? "Criar sua conta"
-            : "Recuperar acesso"
-      }
-      description="Acesse sua conta no Espaço de Estudo Lufano."
-      open={open}
-      onClose={onClose}
-    >
+  const content = (
+    <>
+      {sessionError && !session && (
+        <p
+          id={`${idPrefix}-session-error`}
+          className="error-message"
+          role="alert"
+        >
+          {sessionError}
+        </p>
+      )}
       {!supabase ? (
         <div className="empty-state">
           <HardDrive size={28} />
@@ -133,20 +205,33 @@ export default function AccountAccess({
               <small>{session.user.email}</small>
             </div>
           </div>
-          <p id={`${idPrefix}-sync-status`} role="status">{syncStatus.message}</p>
+          <p id={`${idPrefix}-sync-status`} role="status">
+            {syncStatus.message}
+          </p>
           <p>Áudios, imagens e PET permanecem locais neste dispositivo.</p>
-          <GlassButton id={`${idPrefix}-sync-now`} disabled={syncStatus.busy}
-            onClick={() => void syncStudyWorkspace()}>
+          <GlassButton
+            id={`${idPrefix}-sync-now`}
+            disabled={syncStatus.busy}
+            onClick={() => void syncStudyWorkspace()}
+          >
             <LogIn size={15} /> Sincronizar agora
           </GlassButton>
           <GlassButton
             id={`${idPrefix}-sign-out`}
             onClick={async () => {
               setPending(true);
-              const { error } = await supabase!.auth.signOut();
-              setMessage(
-                error ? error.message : "Você saiu da conta neste dispositivo.",
-              );
+              try {
+                const { error } = await supabase!.auth.signOut();
+                setMessage(
+                  error
+                    ? getAuthErrorMessage(error, "login")
+                    : "Você saiu da conta neste dispositivo.",
+                );
+                setMessageIsError(!!error);
+              } catch (error) {
+                setMessage(getAuthErrorMessage(error, "login"));
+                setMessageIsError(true);
+              }
               setPending(false);
             }}
             disabled={pending}
@@ -155,7 +240,10 @@ export default function AccountAccess({
             {pending ? "Saindo…" : "Sair da conta"}
           </GlassButton>
           {message && (
-            <p role="status" className="form-hint">
+            <p
+              role={messageIsError ? "alert" : "status"}
+              className={messageIsError ? "error-message" : "form-hint"}
+            >
               {message}
             </p>
           )}
@@ -209,17 +297,28 @@ export default function AccountAccess({
             <GlassButton
               id={`${idPrefix}-auth-google`}
               type="button"
-              onClick={() => {
-                void supabase!.auth
-                  .signInWithOAuth({
+              disabled={pending}
+              onClick={async () => {
+                setPending(true);
+                setMessage("");
+                setMessageIsError(false);
+                try {
+                  const { error } = await supabase!.auth.signInWithOAuth({
                     provider: "google",
                     options: { redirectTo: window.location.origin },
-                  })
-                  .then(({ error }) =>
-                    setMessage(
-                      error?.message || "Redirecionando para o Google…",
-                    ),
+                  });
+                  setMessage(
+                    error
+                      ? getAuthErrorMessage(error, "login")
+                      : "Redirecionando para o Google…",
                   );
+                  setMessageIsError(!!error);
+                } catch (error) {
+                  setMessage(getAuthErrorMessage(error, "login"));
+                  setMessageIsError(true);
+                } finally {
+                  setPending(false);
+                }
               }}
             >
               Continuar com Google
@@ -256,14 +355,32 @@ export default function AccountAccess({
           {message && (
             <p
               id={`${idPrefix}-auth-status`}
-              role="status"
-              className="form-hint"
+              role={messageIsError ? "alert" : "status"}
+              className={messageIsError ? "error-message" : "form-hint"}
             >
               {message}
             </p>
           )}
         </form>
       )}
+    </>
+  );
+  if (inline) return content;
+  return (
+    <GlassModal
+      id={`${idPrefix}-access-modal`}
+      title={
+        current === "login"
+          ? "Entrar na conta"
+          : current === "signup"
+            ? "Criar sua conta"
+            : "Recuperar acesso"
+      }
+      description="Acesse sua conta no Espaço de Estudo Lufano."
+      open={open}
+      onClose={onClose}
+    >
+      {content}
     </GlassModal>
   );
 }

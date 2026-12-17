@@ -1,11 +1,16 @@
-import { createAudioRecorder, finalizeAudioRecorder } from "../../lib/audioRecording";
+import {
+  createAudioRecorder,
+  finalizeAudioRecorder,
+} from "../../lib/audioRecording";
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
+import { createPortal } from "react-dom";
 import {
   BookOpen,
   Check,
   ChevronDown,
   ChevronLeft,
+  Headphones,
   Layers,
   PawPrint,
   Mic,
@@ -20,42 +25,6 @@ import { elapsedSeconds, formatDuration } from "../../lib/time";
 import { db } from "../../lib/db";
 import { GlassButton, GlassIconButton, GlassModal } from "../Glass/Glass";
 import styles from "./StudyDock.module.css";
-const ACTIVE_ISLAND_POSITION_KEY = "lufano.active-study-island-position";
-interface IslandPosition {
-  x: number;
-  y: number;
-}
-function readIslandPosition(): IslandPosition {
-  try {
-    const stored = window.localStorage.getItem(ACTIVE_ISLAND_POSITION_KEY);
-    if (!stored) return { x: 0, y: 0 };
-    const parsed: unknown = JSON.parse(stored);
-    if (
-      typeof parsed === "object" &&
-      parsed !== null &&
-      "x" in parsed &&
-      "y" in parsed &&
-      typeof parsed.x === "number" &&
-      Number.isFinite(parsed.x) &&
-      typeof parsed.y === "number" &&
-      Number.isFinite(parsed.y)
-    )
-      return { x: parsed.x, y: parsed.y };
-  } catch {
-    return { x: 0, y: 0 };
-  }
-  return { x: 0, y: 0 };
-}
-function saveIslandPosition(position: IslandPosition) {
-  try {
-    window.localStorage.setItem(
-      ACTIVE_ISLAND_POSITION_KEY,
-      JSON.stringify(position),
-    );
-  } catch {
-    // The island remains draggable if browser storage is unavailable.
-  }
-}
 function TomatoDockIcon({ size = 24 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 48 48" aria-hidden="true">
@@ -77,11 +46,13 @@ export type Tool =
 export default function StudyDock({
   tool,
   onTool,
+  homePage,
   startRequest = 0,
   requestedSubject,
 }: {
   tool: Tool;
   onTool: (tool: Tool) => void;
+  homePage: boolean;
   startRequest?: number;
   requestedSubject?: string;
 }) {
@@ -104,13 +75,17 @@ export default function StudyDock({
   const [sessionAudio, setSessionAudio] = useState<Blob | null>(null);
   const [audioRecording, setAudioRecording] = useState(false);
   const [islandMessage, setIslandMessage] = useState("");
-  const [islandPosition, setIslandPosition] =
-    useState<IslandPosition>(readIslandPosition);
+  const [islandPortalTarget, setIslandPortalTarget] =
+    useState<HTMLElement | null>(null);
   const handledRequest = useRef(0);
   const finishRecorder = useRef<MediaRecorder | null>(null);
   const finishStream = useRef<MediaStream | null>(null);
-  const islandRef = useRef<HTMLDivElement>(null);
-  const islandAnchorRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const targetId = homePage
+      ? "active-study-goal-slot"
+      : "active-study-route-slot";
+    setIslandPortalTarget(document.getElementById(targetId));
+  }, [homePage]);
   useEffect(() => {
     if (startRequest !== handledRequest.current) {
       handledRequest.current = startRequest;
@@ -161,7 +136,9 @@ export default function StudyDock({
         if (event.data.size) chunks.push(event.data);
       };
       let resolveFinalized: () => void = () => {};
-      audioFinalized.current = new Promise<void>(resolve => { resolveFinalized = resolve; });
+      audioFinalized.current = new Promise<void>((resolve) => {
+        resolveFinalized = resolve;
+      });
       recorder.onstop = () => {
         media.getTracks().forEach((track) => track.stop());
         finishStream.current = null;
@@ -170,7 +147,10 @@ export default function StudyDock({
         });
         latestAudio.current = recording.size ? recording : null;
         if (recording.size) setSessionAudio(recording);
-        else setIslandMessage("A grava\u00e7\u00e3o ficou vazia. Verifique o microfone e tente novamente.");
+        else
+          setIslandMessage(
+            "A grava\u00e7\u00e3o ficou vazia. Verifique o microfone e tente novamente.",
+          );
         setAudioRecording(false);
         resolveFinalized();
       };
@@ -192,16 +172,16 @@ export default function StudyDock({
       action: () => setMode(active ? "session" : "start"),
     },
     {
-      id: "audio",
-      label: "Biblioteca de áudios",
-      icon: Mic,
-      action: () => onTool(tool === "audio" ? null : "audio"),
-    },
-    {
       id: "pomodoro",
       label: "Pomodoro",
       icon: TomatoDockIcon,
       action: () => onTool(tool === "pomodoro" ? null : "pomodoro"),
+    },
+    {
+      id: "audio",
+      label: "Biblioteca de áudios",
+      icon: Headphones,
+      action: () => onTool(tool === "audio" ? null : "audio"),
     },
     {
       id: "notebooks",
@@ -228,132 +208,79 @@ export default function StudyDock({
       action: () => onTool(tool === "settings" ? null : "settings"),
     },
   ];
-  const islandWidth = islandRef.current?.offsetWidth ?? 360;
-  const islandHeight = islandRef.current?.offsetHeight ?? 64;
-  const islandTop = islandAnchorRef.current?.getBoundingClientRect().top ?? 12;
-  const horizontalIslandTravel = Math.max(
-    0,
-    (window.innerWidth - islandWidth) / 2 - 12,
-  );
-  const verticalIslandTravel = Math.max(
-    0,
-    window.innerHeight - islandHeight - islandTop - 12,
-  );
-  const safeIslandPosition = {
-    x: Math.min(
-      horizontalIslandTravel,
-      Math.max(-horizontalIslandTravel, islandPosition.x),
-    ),
-    y: Math.min(verticalIslandTravel, Math.max(0, islandPosition.y)),
-  };
-  const islandDragBounds = {
-    left: -horizontalIslandTravel,
-    right: horizontalIslandTravel,
-    top: 0,
-    bottom: verticalIslandTravel,
-  };
   return (
     <>
-      <AnimatePresence>
-        {active && (
-          <div
-            id="active-study-island-anchor"
-            ref={islandAnchorRef}
-            className={styles.activeIslandAnchor}
-            data-component="active-study-island-positioner"
-          >
+      {active && islandPortalTarget &&
+        createPortal(
+          <AnimatePresence>
             <motion.div
               id="active-study-island"
-              ref={islandRef}
               className={styles.activeIsland}
+              data-running={active.runningSince !== null}
               role="group"
-              aria-label="Ilha da sessão de estudo, arraste para reposicionar"
-              drag
-              dragConstraints={islandDragBounds}
-              dragElastic={0.06}
-              dragMomentum={false}
-              initial={{
-                x: safeIslandPosition.x,
-                y: safeIslandPosition.y - 40,
-                opacity: 0,
-              }}
-              animate={{
-                x: safeIslandPosition.x,
-                y: safeIslandPosition.y,
-                opacity: 1,
-              }}
-              exit={{
-                x: safeIslandPosition.x,
-                y: safeIslandPosition.y - 40,
-                opacity: 0,
-              }}
-              onDragEnd={() => {
-                const islandBounds = islandRef.current?.getBoundingClientRect();
-                const anchorBounds =
-                  islandAnchorRef.current?.getBoundingClientRect();
-                if (!islandBounds || !anchorBounds) return;
-                const position = {
-                  x: Math.round(
-                    islandBounds.left +
-                      islandBounds.width / 2 -
-                      window.innerWidth / 2,
-                  ),
-                  y: Math.round(islandBounds.top - anchorBounds.top),
-                };
-                setIslandPosition(position);
-                saveIslandPosition(position);
-              }}
+              aria-label="Sess�o de estudo ativa"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 8 }}
             >
-              <span
-                className={styles.pulse}
-                data-paused={active.runningSince === null}
-              />
-              <div>
-                <strong>
-                  {subjects.find((s) => s.id === active.subjectId)?.name ||
-                    "Disciplina arquivada"}
-                </strong>
-                <span>{active.topic}</span>
+              <div className={styles.activeIslandIdentity}>
+                <span
+                  className={styles.pulse}
+                  data-paused={active.runningSince === null}
+                />
+                <div className={styles.activeIslandDetails}>
+                  <strong>
+                    {subjects.find((s) => s.id === active.subjectId)?.name ||
+                      "Disciplina arquivada"}
+                  </strong>
+                  <time
+                    id="active-study-island-timer"
+                    className={styles.activeIslandTimer}
+                    aria-label="Tempo decorrido"
+                  >
+                    {formatDuration(elapsedSeconds(active, now))}
+                  </time>
+                </div>
               </div>
-              <time aria-label="Tempo de estudo">
-                {formatDuration(elapsedSeconds(active, now))}
-              </time>
-              <GlassIconButton
-                id="session-pause"
-                aria-label={
-                  active.runningSince === null
-                    ? "Retomar estudo"
-                    : "Pausar estudo"
-                }
-                onClick={togglePause}
-              >
-                {active.runningSince === null ? (
-                  <Play size={14} />
-                ) : (
-                  <Pause size={14} />
-                )}
-              </GlassIconButton>
-              <GlassIconButton
-                id="session-finish"
-                aria-label="Encerrar estudo"
-                onClick={() => {
-                  setIslandMessage("");
-                  if (active.runningSince !== null) togglePause();
-                  setFinishOpen(true);
-                }}
-              >
-                <Square size={12} />
-              </GlassIconButton>
+
+              <div className={styles.activeIslandActions}>
+                <GlassIconButton
+                  id="session-pause"
+                  aria-label={
+                    active.runningSince === null
+                      ? "Retomar estudo"
+                      : "Pausar estudo"
+                  }
+                  onClick={togglePause}
+                >
+                  {active.runningSince === null ? (
+                    <Play size={14} />
+                  ) : (
+                    <Pause size={14} />
+                  )}
+                </GlassIconButton>
+                <GlassIconButton
+                  id="session-finish"
+                  aria-label="Encerrar estudo"
+                  onClick={() => {
+                    setIslandMessage("");
+                    if (active.runningSince !== null) togglePause();
+                    setFinishOpen(true);
+                  }}
+                >
+                  <Square size={12} />
+                </GlassIconButton>
+              </div>
               {islandMessage && (
                 <span className={styles.islandMessage} role="alert">
                   {islandMessage}
                 </span>
               )}
             </motion.div>
-          </div>
+          </AnimatePresence>,
+          islandPortalTarget,
         )}
-      </AnimatePresence>
-      <div className={styles.dockArea}>
+      <div id="study-dock-area" className={styles.dockArea}>
         <motion.nav
           layout
           id="study-dynamic-dock"
@@ -562,6 +489,15 @@ export default function StudyDock({
                   className={styles.dockButton}
                 >
                   <span className={styles.tooltip}>{label}</span>
+                  <span className={styles.dockLabel}>
+                    {id === "start"
+                      ? "Estudar"
+                      : id === "audio"
+                        ? "Áudio"
+                        : id === "settings"
+                          ? "Ajustes"
+                          : label}
+                  </span>
                   <span className={styles.appIcon} data-tool={id}>
                     <Icon size={24} strokeWidth={1.7} />
                   </span>
@@ -579,7 +515,9 @@ export default function StudyDock({
         title="Mais um passo dado."
         description="Escreva um resumo ou grave uma nota de voz. Você pode informar zero questões."
         open={finishOpen && !!active}
-        onClose={() => { if (!saving) setFinishOpen(false); }}
+        onClose={() => {
+          if (!saving) setFinishOpen(false);
+        }}
       >
         <form
           className="form-stack"
@@ -594,38 +532,54 @@ export default function StudyDock({
               try {
                 const completedSession = active;
                 if (!completedSession) return;
-                if (finishRecorder.current) await finalizeAudioRecorder(finishRecorder.current);
+                if (finishRecorder.current)
+                  await finalizeAudioRecorder(finishRecorder.current);
                 await audioFinalized.current;
                 const recording = latestAudio.current;
-                if (!summary && !recording) throw new Error("Escreva um resumo ou grave um audio antes de salvar.");
+                if (!summary && !recording)
+                  throw new Error(
+                    "Escreva um resumo ou grave um audio antes de salvar.",
+                  );
                 if (recording) {
                   await db.audioNotes.put({
                     id: `session-audio-${completedSession.startedAt}`,
-                    title: `Resumo em audio - ${subjects.find(item => item.id === completedSession.subjectId)?.name || "Estudo"}`,
+                    title: `Resumo em audio - ${subjects.find((item) => item.id === completedSession.subjectId)?.name || "Estudo"}`,
                     subjectId: completedSession.subjectId,
                     sessionStartedAt: completedSession.startedAt,
                     date: new Date().toISOString(),
                     blob: recording,
                   });
                 }
-              finish(
-                summary || "Resumo gravado em áudio na biblioteca de estudos.",
-                questions,
-                correct,
-              );
-              setFinishOpen(false);
-              setQuestions(0);
-              setCorrect(0);
-              setSessionAudio(null);
-              latestAudio.current = null;
-              setIslandMessage("");
+                finish(
+                  summary ||
+                    "Resumo gravado em áudio na biblioteca de estudos.",
+                  questions,
+                  correct,
+                );
+                setFinishOpen(false);
+                setQuestions(0);
+                setCorrect(0);
+                setSessionAudio(null);
+                latestAudio.current = null;
+                setIslandMessage("");
               } catch (error) {
-                setIslandMessage(error instanceof Error ? error.message : "Nao foi possivel salvar o audio. A gravacao foi mantida para tentar novamente.");
-              } finally { savingAudio.current = false; setSaving(false); }
+                setIslandMessage(
+                  error instanceof Error
+                    ? error.message
+                    : "Nao foi possivel salvar o audio. A gravacao foi mantida para tentar novamente.",
+                );
+              } finally {
+                savingAudio.current = false;
+                setSaving(false);
+              }
             })();
           }}
         >
-          {islandMessage && <p id="session-recording-feedback" role="alert">{islandMessage}</p>}
+          {islandMessage && (
+            <p id="session-recording-feedback" role="alert">
+              {islandMessage}
+            </p>
+          )}
           <div className={styles.sessionSummary}>
             <ClockIcon />
             <span>Tempo dedicado</span>
@@ -703,8 +657,23 @@ export default function StudyDock({
             {questions ? Math.round((correct / questions) * 100) : 0}% de
             aproveitamento
           </p>
-          <GlassButton id="session-delete-from-finish" disabled={saving || audioRecording} type="button" onClick={() => { useStudyStore.setState({ active: null }); setFinishOpen(false); }}>Excluir sessão</GlassButton>
-          <GlassButton id="session-save-button" disabled={saving} type="submit" variant="primary">
+          <GlassButton
+            id="session-delete-from-finish"
+            disabled={saving || audioRecording}
+            type="button"
+            onClick={() => {
+              useStudyStore.setState({ active: null });
+              setFinishOpen(false);
+            }}
+          >
+            Excluir sessão
+          </GlassButton>
+          <GlassButton
+            id="session-save-button"
+            disabled={saving}
+            type="submit"
+            variant="primary"
+          >
             Salvar sessão
           </GlassButton>
         </form>

@@ -79,7 +79,16 @@ export interface MockExam {
   title: string;
   total: number;
   correct: number;
+  coverColor?: string;
   completedAt: number;
+}
+export interface DailyQuestionRecord {
+  id: string;
+  subjectId: string;
+  date: string;
+  questions: number;
+  correct: number;
+  recordedAt: number;
 }
 export interface CalendarActivity {
   id: string;

@@ -1,8 +1,7 @@
 import { useState } from "react";
 import { ImagePlus, Trash2, UserRound } from "lucide-react";
 import { useVisualAsset } from "../../hooks/useVisualAsset";
-import { saveVisualAsset } from "../../lib/visualAssets";
-import { db } from "../../lib/db";
+import { removeVisualAsset, saveVisualAsset } from "../../lib/visualAssets";
 import type { VisualAssetKind } from "../../types";
 import { GlassButton } from "../Glass/Glass";
 import styles from "./ImageSettings.module.css";
@@ -63,7 +62,11 @@ export default function ImageSettings({
               setMessage("");
               try {
                 await saveVisualAsset(kind, file);
-                setMessage("Imagem salva neste dispositivo.");
+                setMessage(
+                  avatar
+                    ? "Foto salva e sincronizada com sua conta."
+                    : "Imagem salva neste dispositivo.",
+                );
               } catch (reason) {
                 setMessage(
                   reason instanceof Error
@@ -84,7 +87,7 @@ export default function ImageSettings({
             onClick={async () => {
               setBusy(true);
               try {
-                await db.visualAssets.delete(kind);
+                await removeVisualAsset(kind);
                 setMessage(
                   avatar ? "Foto removida." : "Fundo personalizado removido.",
                 );
